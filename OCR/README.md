@@ -17,6 +17,8 @@ OCR/
 │   ├── sim/                # Dataset citra SIM (A, B, C)
 │   └── stnk/               # Dataset citra STNK Kendaraan Bermotor
 ├── scripts/                # Skrip pelatihan, augmentasi citra, dan evaluasi CER/WER
+│   ├── augment_dataset.py
+│   └── PindaiMasa_Colab_Drive_Setup.ipynb  # Notebook penghubung Google Drive & Colab
 └── README.md               # Dokumentasi panduan modul OCR
 ```
 
