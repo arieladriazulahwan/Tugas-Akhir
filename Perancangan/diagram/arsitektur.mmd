@@ -1,0 +1,92 @@
+flowchart TB
+    %% ========================================================
+    %% ARSITEKTUR SISTEM - MULTI USER, KLASIFIKASI & 3 DOKUMEN RESMI
+    %% PindaiMasa - Pengelolaan Dokumen dan Masa Berlaku
+    %% ========================================================
+
+    subgraph ClientLayer ["1. Presentation Layer (Mobile Client - React Native / Android)"]
+        UI_Auth["Autentikasi Pengguna<br/>• Login & Registrasi<br/>• Penyimpanan Aman Token (SecureStore)"]
+        UI_Home["Beranda / Dashboard<br/>• Ringkasan Status Dokumen Pribadi<br/>• Peringatan Segera Kedaluwarsa"]
+        UI_DocList["Manajemen Dokumen<br/>• Filter 3 Jenis: KTP-el, SIM, STNK<br/>• Detail, Edit & Hapus"]
+        UI_Scan["Pemindaian Dokumen<br/>• Kamera & Galeri Foto<br/>• Pratinjau Citra Dokumen"]
+        UI_Confirm["Review & Validasi HIE<br/>• Hasil Prediksi Jenis Dokumen<br/>• Form Koreksi & Konfirmasi"]
+        UI_Reminder["Jadwal Pengingat<br/>• Daftar Pengingat Mendatang<br/>• Status Terkirim"]
+        UI_Guide["Panduan Perpanjangan<br/>• Syarat & Langkah Resmi Dokumen"]
+    end
+
+    subgraph HardwareDevice ["Perangkat Fisik & OS Android"]
+        Camera["Kamera / Galeri Perangkat"]
+        LocalNotif["Android Notification Manager<br/>(Local Alarm / WorkManager)"]
+    end
+
+    subgraph GatewayLayer ["2. API & Security Layer"]
+        RestAPI["REST API Endpoint (Base URL: /api)<br/>• Header: Authorization: Bearer <JWT>"]
+        AuthMiddleware["JWT Authentication & Authorization Middleware<br/>(Validasi Token & Ekstraksi req.user.id)"]
+    end
+
+    subgraph BackendLayer ["3. Backend Application Layer (Node.js + Express + TypeScript)"]
+        Router["Express Routers<br/>• /api/auth (Register, Login, Me)<br/>• /api/documents (CRUD User-Scoped)<br/>• /api/reminders (Jadwal Pengingat)<br/>• /api/ocr (Klasifikasi & OCR)"]
+        Validator["Request Validation (Zod Schema)"]
+        
+        subgraph CoreServices ["Layanan Inti Backend"]
+            AuthService["Auth & Security Service<br/>• Password Hashing (bcrypt)<br/>• JWT Token Generation & Verification"]
+            ClassifierService["Document Classification Engine<br/>• Pembobotan Fitur Teks & Pola OCR<br/>• Confidence Threshold (>= 0.70)"]
+            OCRService["OCR Pipeline Engine<br/>• Sharp Image Preprocessing (Grayscale, Resize, Sharpen)<br/>• Tesseract.js Worker (ind + eng)"]
+            HIEService["Hybrid Information Extraction (HIE)<br/>• Ekstraktor Khusus: KTP-el, SIM, STNK<br/>• Rule-based Regex & Levenshtein Distance (>= 0.75)"]
+            DocService["Document Management Logic<br/>• Status Calculator (ACTIVE, EXPIRING, EXPIRED)<br/>• Versioning & Audit Trail"]
+            ReminderService["Event Reminder Engine<br/>• Formula Pengingat (SIM & STNK Siklus Ganda)<br/>• Sinkronisasi Jadwal Transaksional"]
+        end
+    end
+
+    subgraph DataLayer ["4. Data Layer (Relational Database - MySQL: dokumen_masa_berlaku)"]
+        DB[(MySQL Database)]
+        T_Users["users<br/>(ID, Name, Email, Password_Hash)"]
+        T_Docs["documents<br/>(ID, User_ID FK, Type: KTP/SIM/STNK, Expiry, Annual_Due, Status)"]
+        T_Reminders["reminders<br/>(Document_ID FK, Reminder_Date, Type, Status)"]
+        T_Versions["document_versions<br/>(Document_ID FK, History No & Tgl Kedaluwarsa)"]
+        T_Extraction["extraction_results<br/>(Document_ID FK, Raw OCR, Extracted JSON)"]
+    end
+
+    %% Relasi Client
+    UI_Scan --> Camera
+    LocalNotif --> UI_Reminder
+    UI_Auth --> RestAPI
+    UI_Home --> RestAPI
+    UI_DocList --> RestAPI
+    UI_Scan --> RestAPI
+    UI_Confirm --> RestAPI
+    UI_Reminder --> RestAPI
+
+    %% Relasi Gateway
+    RestAPI --> AuthMiddleware
+    AuthMiddleware --> Router
+    Router --> Validator
+
+    %% Relasi Router ke Services
+    Validator --> AuthService
+    Validator --> DocService
+    Validator --> ReminderService
+    Validator --> OCRService
+
+    %% Relasi Pipeline Klasifikasi & OCR
+    OCRService -->|"Citra Preprocessed"| ClassifierService
+    ClassifierService -->|"Tipe Dokumen Terdeteksi"| OCRService
+    OCRService -->|"Raw Text Output"| HIEService
+    HIEService -->|"Ekstraksi Entitas Sesuai Jenis"| Router
+    DocService -->|"Sinkronisasi Jadwal"| ReminderService
+
+    %% Relasi ke Database
+    AuthService --> T_Users
+    DocService --> T_Docs
+    DocService --> T_Versions
+    ReminderService --> T_Reminders
+    HIEService --> T_Extraction
+
+    T_Users --- T_Docs
+    T_Docs --- DB
+    T_Reminders --- DB
+    T_Versions --- DB
+    T_Extraction --- DB
+
+    %% Notifikasi Aktual
+    ReminderService -.->|"Pemicu Jadwal Jatuh Tempo"| LocalNotif

@@ -1,0 +1,67 @@
+erDiagram
+    %% ========================================================
+    %% ENTITY RELATIONSHIP DIAGRAM (ERD) - MULTI USER
+    %% Database: dokumen_masa_berlaku
+    %% PindaiMasa - Aplikasi Pengelolaan Dokumen dan Masa Berlaku
+    %% ========================================================
+
+    USERS ||--o{ DOCUMENTS : "memiliki"
+    DOCUMENTS ||--o{ EXTRACTION_RESULTS : "menghasilkan"
+    DOCUMENTS ||--o{ DOCUMENT_VERSIONS : "mencatat_perubahan"
+    DOCUMENTS ||--o{ REMINDERS : "memiliki_jadwal"
+
+    USERS {
+        bigint id PK "ID unik akun pengguna (Auto Increment)"
+        string name "VARCHAR(150) - Nama lengkap pengguna"
+        string email "VARCHAR(191) UNIQUE - Email login"
+        string password_hash "VARCHAR(255) - Hash kata sandi bcrypt"
+        timestamp created_at "TIMESTAMP DEFAULT CURRENT_TIMESTAMP"
+        timestamp updated_at "TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"
+    }
+
+    DOCUMENTS {
+        bigint id PK "ID unik dokumen (Auto Increment)"
+        bigint user_id FK "Relasi ke users.id (Kepemilikan Akun)"
+        string document_type "ENUM('KTP', 'SIM', 'STNK')"
+        string document_number "VARCHAR(100) - NIK / No SIM / No Registrasi STNK"
+        string document_name "VARCHAR(150) - Label dokumen tampilan"
+        string holder_name "VARCHAR(150) - Nama lengkap pemilik dokumen"
+        date issue_date "DATE (Nullable) - Tanggal penerbitan"
+        date expiry_date "DATE (Nullable) - Tgl kedaluwarsa (NULL untuk KTP-el)"
+        date annual_due_date "DATE (Nullable) - Tgl jatuh tempo tahunan PKB STNK"
+        string notes "TEXT (Nullable) - Catatan tambahan"
+        string status "ENUM('ACTIVE', 'EXPIRING', 'EXPIRED')"
+        timestamp created_at "TIMESTAMP DEFAULT CURRENT_TIMESTAMP"
+        timestamp updated_at "TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"
+    }
+
+    EXTRACTION_RESULTS {
+        bigint id PK "ID unik hasil ekstraksi"
+        bigint document_id FK "Relasi ke documents.id"
+        string raw_text "LONGTEXT - Teks mentah keluaran OCR"
+        json extracted_data "JSON - Data entitas terstruktur hasil HIE"
+        string extraction_method "VARCHAR(100) - Pipeline klasifikasi & HIE"
+        decimal confidence_score "DECIMAL(5,4) - Nilai keyakinan model"
+        boolean is_confirmed "BOOLEAN DEFAULT FALSE - Verifikasi user"
+        timestamp created_at "TIMESTAMP DEFAULT CURRENT_TIMESTAMP"
+    }
+
+    DOCUMENT_VERSIONS {
+        bigint id PK "ID unik catatan riwayat versi"
+        bigint document_id FK "Relasi ke documents.id"
+        string previous_document_number "VARCHAR(100) - Nomor sebelum perpanjang"
+        date previous_expiry_date "DATE (Nullable) - Tgl kedaluwarsa lama"
+        string new_document_number "VARCHAR(100) - Nomor baru"
+        date new_expiry_date "DATE (Nullable) - Tgl kedaluwarsa baru (NULL untuk KTP-el)"
+        string change_notes "TEXT - Keterangan perpanjangan"
+        timestamp changed_at "TIMESTAMP DEFAULT CURRENT_TIMESTAMP"
+    }
+
+    REMINDERS {
+        bigint id PK "ID unik jadwal pengingat"
+        bigint document_id FK "Relasi ke documents.id"
+        date reminder_date "DATE - Tanggal pemicu pengingat"
+        string reminder_type "ENUM('BEFORE_EXPIRY', 'ON_EXPIRY', 'AFTER_EXPIRY', 'ANNUAL_DUE')"
+        string status "ENUM('PENDING', 'SENT', 'CANCELLED')"
+        timestamp created_at "TIMESTAMP DEFAULT CURRENT_TIMESTAMP"
+    }

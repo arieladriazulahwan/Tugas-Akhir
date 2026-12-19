@@ -1,0 +1,30 @@
+# Dependencies & Build Outputs
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+build/
+.expo/
+**/.expo/
+web-build/
+*.tsbuildinfo
+
+# Environment & Secrets
+.env
+**/.env
+*.env.local
+!*.env.example
+!**/.env.example
+
+# Temporary Uploads & Cache
+Backend/uploads/*
+!Backend/uploads/.gitkeep
+**/__pycache__/
+*.pyc
+
+# Logs & OS Artifacts
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.DS_Store
+Thumbs.db

@@ -1,0 +1,71 @@
+flowchart TD
+    %% ========================================================
+    %% ALUR SISTEM (SYSTEM WORKFLOW) - AUTH, KLASIFIKASI & 3 DOKUMEN RESMI
+    %% PindaiMasa - Aplikasi Pengelolaan Dokumen dan Masa Berlaku
+    %% ========================================================
+
+    Start([Pengguna Membuka Aplikasi PindaiMasa]) --> AuthCheck{Pengguna Sudah Login?}
+
+    %% TAHAP 1: AUTENTIKASI
+    AuthCheck -->|"Belum"| LoginForm["Halaman Login / Registrasi Akun"]
+    LoginForm --> SubmitAuth["Kirim Kredensial (POST /api/auth/login)"]
+    SubmitAuth --> TokenGen["Backend Verifikasi Kata Sandi & Terbitkan JWT Token"]
+    TokenGen --> SaveToken["Simpan Token di Secure Storage Perangkat"]
+    SaveToken --> Dashboard["Buka Dashboard Utama (User-Scoped)"]
+    AuthCheck -->|"Sudah"| Dashboard
+
+    %% TAHAP 2: PEMILIHAN METODE INPUT DOKUMEN
+    Dashboard --> UserChoice{Pilih Metode Penambahan}
+
+    %% JALUR INPUT MANUAL
+    UserChoice -->|"Input Manual"| FormManual["Pilih Jenis Dokumen:<br/>(KTP-el / SIM / STNK)"]
+    FormManual --> FillData["Isi Formulir Identitas & Masa Berlaku"]
+    FillData --> SubmitDoc["Kirim Data Dokumen (POST /api/documents)"]
+
+    %% JALUR PEMINDAIAN FOTO (OCR, KLASIFIKASI FITUR TEKS & HIE)
+    UserChoice -->|"Pindai Dokumen"| Capture["Ambil Foto Kamera / Pilih Galeri"]
+    Capture --> Preprocess["Image Preprocessing Citra (Sharp)<br/>(Rotate, Resize, Grayscale, Sharpen)"]
+    Preprocess --> RunOCR["Jalankan OCR Tesseract.js (ind + eng)"]
+    RunOCR --> Classify["Klasifikasi Otomatis Berbasis Pembobotan Fitur Teks & Pola OCR<br/>Prediksi Kategori: KTP / SIM / STNK"]
+    
+    Classify --> ConfCheck{"Confidence Score >= 0.70?"}
+    ConfCheck -->|"Rendah / Ragu"| ManualConfirmType["Tampilkan Peringatan & Minta Pengguna<br/>Memilih Jenis Dokumen Secara Manual"]
+    ManualConfirmType --> HIE
+    ConfCheck -->|"Tinggi"| AutoType["Gunakan Jenis Dokumen Terprediksi Otomatis"]
+    AutoType --> HIE
+
+    HIE["Eksekusi Hybrid Information Extraction (Regex + Levenshtein >= 0.75):<br/>• Parser KTP-el (NIK 16 Digit, Nama, Tempat/Tgl Lahir, Seumur Hidup)<br/>• Parser SIM (Golongan, No SIM 14 Digit, Masa Berlaku 5 Thn)<br/>• Parser STNK (No Registrasi/Plat, Pajak PKB 1 Thn, Plat 5 Thn)"]
+    
+    HIE --> CleanTempImg["Hapus File Citra Sementara dari Server (Unlink)"]
+    CleanTempImg --> ReviewForm["Tampilkan Formulir Hasil Ekstraksi untuk Diperiksa"]
+    
+    ReviewForm --> UserConfirm{"Data Sudah Sesuai?"}
+    UserConfirm -->|"Perlu Koreksi"| EditFields["Pengguna Memperbaiki Nilai yang Salah Baca"]
+    EditFields --> ReviewForm
+    UserConfirm -->|"Sesuai"| SubmitConfirmed["Konfirmasi & Simpan (POST /api/documents/confirm-ocr)"]
+
+    %% TAHAP 3: TRANSAKSI BASIS DATA & EVENT REMINDER
+    SubmitDoc --> SaveDB
+    SubmitConfirmed --> SaveDB
+
+    SaveDB["Mulai Transaksi Database:<br/>1. INSERT ke tabel 'documents' (dengan user_id)<br/>2. INSERT ke tabel 'extraction_results' (metadata HIE)"]
+    
+    SaveDB --> DocTypeBranch{"Periksa Jenis Dokumen"}
+    DocTypeBranch -->|"KTP-el"| NoReminder["KTP Berlaku Seumur Hidup<br/>(0 Jadwal Pengingat)"]
+    NoReminder --> CommitDB
+
+    DocTypeBranch -->|"SIM / STNK"| CalcReminder["Hitung Jadwal Event Reminder:<br/>• H-Pra: H-30, H-14 (STNK: Siklus Ganda PKB 1 Thn & Plat 5 Thn)<br/>• Kritis Harian: H-7 s/d H-1 & Hari-H (H-0)<br/>• Pasca-Kedaluwarsa (H+): H+1 s/d H+7 & Mingguan s/d 52 Minggu"]
+    CalcReminder --> InsertReminders["INSERT Jadwal ke tabel 'reminders' (Status: PENDING)"]
+    InsertReminders --> CommitDB
+
+    CommitDB["Commit Transaksi Database"] --> RefreshUI["Perbarui Tampilan Dokumen di Dashboard"]
+
+    %% TAHAP 4: SIKLUS PERPANJANGAN DOKUMEN & NOTIFIKASI
+    RefreshUI --> Lifecycle{"Kondisi Operasional"}
+    Lifecycle -->|"Waktu Jatuh Tempo Tiba"| TriggerNotif["Background Scheduler Memicu Notifikasi Lokal Perangkat"]
+    TriggerNotif --> UpdateSent["Update Status Pengingat Menjadi 'SENT'"]
+    UpdateSent --> EndLoop([Selesai])
+
+    Lifecycle -->|"Pengguna Memperbarui Dokumen"| UpdateDoc["Perbarui Masa Berlaku Baru (PUT /api/documents/:id)"]
+    UpdateDoc --> AuditTrail["1. Catat Data Lama vs Baru ke 'document_versions'<br/>2. Update Dokumen Utama di 'documents'<br/>3. Hapus Reminder Lama & Sinkronkan Jadwal Baru"]
+    AuditTrail --> RefreshUI

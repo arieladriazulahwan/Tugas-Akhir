@@ -1,0 +1,66 @@
+flowchart LR
+    %% ========================================================
+    %% USE CASE DIAGRAM - MULTI USER & 3 DOKUMEN RESMI
+    %% PindaiMasa - Aplikasi Pengelolaan Dokumen dan Masa Berlaku
+    %% ========================================================
+
+    Pengguna(("Pengguna<br/>(User)"))
+    Scheduler(("Background Scheduler<br/>/ OS Android"))
+
+    subgraph SystemBoundary ["Sistem PindaiMasa (Aplikasi Mobile & Backend API)"]
+        direction TB
+
+        %% Kelompok Autentikasi
+        UC_Auth1(["UC-01: Registrasi Akun Baru"])
+        UC_Auth2(["UC-02: Login & Autentikasi Token"])
+        UC_Auth3(["UC-03: Logout & Hapus Sesi Aman"])
+
+        %% Kelompok Dashboard & Dokumen
+        UC01(["UC-04: Melihat Dashboard & Ringkasan Status"])
+        UC02(["UC-05: Menginput Data Dokumen Manual"])
+        UC03(["UC-06: Memindai Dokumen (Kamera / Galeri)"])
+        UC_Classify(["UC-07: Klasifikasi Jenis Dokumen Otomatis"])
+        UC04(["UC-08: Ekstraksi Informasi HIE (KTP-el, SIM, STNK)"])
+        UC05(["UC-09: Memeriksa & Mengoreksi Hasil Ekstraksi"])
+        UC06(["UC-10: Melihat & Memfilter Daftar Dokumen Pribadi"])
+        UC07(["UC-11: Melihat Rincian Detail Dokumen"])
+        UC08(["UC-12: Memperbarui Dokumen / Masa Berlaku"])
+        UC09(["UC-13: Mencatat Riwayat Versi Pembaruan"])
+        UC10(["UC-14: Menghapus Data Dokumen"])
+
+        %% Kelompok Reminder & Panduan
+        UC11(["UC-15: Melihat Daftar Jadwal Pengingat"])
+        UC12(["UC-16: Menghitung & Menyinkronkan Event Reminder"])
+        UC13(["UC-17: Menerima Notifikasi Event Reminder"])
+        UC14(["UC-18: Membaca Panduan Resmi Perpanjangan Dokumen"])
+    end
+
+    %% Relasi Aktor Pengguna ke Use Case Autentikasi
+    Pengguna --> UC_Auth1
+    Pengguna --> UC_Auth2
+    Pengguna --> UC_Auth3
+
+    %% Relasi Aktor Pengguna ke Use Case Dokumen
+    Pengguna --> UC01
+    Pengguna --> UC02
+    Pengguna --> UC03
+    Pengguna --> UC06
+    Pengguna --> UC07
+    Pengguna --> UC08
+    Pengguna --> UC10
+    Pengguna --> UC11
+    Pengguna --> UC13
+    Pengguna --> UC14
+
+    %% Relasi Include dan Extend
+    UC03 -.->|"<<include>>"| UC_Classify
+    UC_Classify -.->|"<<include>>"| UC04
+    UC04 -.->|"<<include>>"| UC05
+    UC02 -.->|"<<include>>"| UC12
+    UC05 -.->|"<<include>>"| UC12
+    UC08 -.->|"<<include>>"| UC09
+    UC08 -.->|"<<include>>"| UC12
+
+    %% Relasi Scheduler ke Pengiriman Notifikasi
+    Scheduler --> UC12
+    Scheduler --> UC13
