@@ -13,11 +13,15 @@ OCR/
 ├── eng.traineddata         # Model bahasa Inggris (Baseline / Kamus Pendukung)
 ├── models/                 # Tempat penyimpanan checkpoint model & bobot hasil latih
 ├── dataset/                # Dataset citra dokumen untuk pelatihan dan evaluasi
-│   ├── ktp/                # Dataset citra KTP-el
-│   ├── sim/                # Dataset citra SIM (A, B, C)
-│   └── stnk/               # Dataset citra STNK Kendaraan Bermotor
+│   ├── ktp/                # Dataset citra KTP-el + label .gt.txt
+│   ├── sim/                # Dataset citra SIM (A, B, C) + label .gt.txt
+│   ├── stnk/               # Dataset citra STNK Kendaraan Bermotor + label .gt.txt
+│   ├── augmented/          # Variasi kondisi baik, buram, miring, dan gelap
+│   ├── ground_truth.json   # Anotasi entitas & pembagian split (train/val/test)
+│   └── dataset_manifest.csv
 ├── scripts/                # Skrip pelatihan, augmentasi citra, dan evaluasi CER/WER
 │   ├── augment_dataset.py
+│   ├── generate_synthetic_dataset.py       # Generator spesimen sintetis (tanpa PII)
 │   └── PindaiMasa_Colab_Drive_Setup.ipynb  # Notebook penghubung Google Drive & Colab
 └── README.md               # Dokumentasi panduan modul OCR
 ```

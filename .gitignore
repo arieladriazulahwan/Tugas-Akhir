@@ -28,3 +28,11 @@ yarn-debug.log*
 yarn-error.log*
 .DS_Store
 Thumbs.db
+
+# Dataset Biner & Hasil Augmentasi Berat (Disimpan di Google Drive)
+OCR/dataset/_bundles/
+OCR/dataset/augmented/
+OCR/dataset/**/*.png
+OCR/dataset/**/*.jpg
+OCR/dataset/**/*.jpeg
+OCR/dataset/**/*.gt.txt

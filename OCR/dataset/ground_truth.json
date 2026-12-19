@@ -1,0 +1,888 @@
+{
+  "project": "PindaiMasa",
+  "note": "Dataset spesimen sintetis bebas PII (KTP-el, SIM, STNK) dengan source-item split 70/15/15.",
+  "total_source_documents": 60,
+  "total_images_with_augmentations": 240,
+  "documents": [
+    {
+      "source_id": "KTP-001",
+      "document_type": "KTP",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "ktp/ktp-001_train.png",
+      "gt_txt_relpath": "ktp/ktp-001_train.gt.txt",
+      "expected_fields": {
+        "nik": "7471010101751001",
+        "fullName": "ANDI SANTOSO",
+        "dateOfBirth": "1975-01-01",
+        "address": "JL. LAUTE NO. 92 KENDARI",
+        "expiryDate": null
+      }
+    },
+    {
+      "source_id": "KTP-002",
+      "document_type": "KTP",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "ktp/ktp-002_train.png",
+      "gt_txt_relpath": "ktp/ktp-002_train.gt.txt",
+      "expected_fields": {
+        "nik": "3273014604771002",
+        "fullName": "AYU NUGROHO",
+        "dateOfBirth": "1977-04-06",
+        "address": "JL. SUKASARI NO. 12 BANDUNG",
+        "expiryDate": null
+      }
+    },
+    {
+      "source_id": "KTP-003",
+      "document_type": "KTP",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "ktp/ktp-003_train.png",
+      "gt_txt_relpath": "ktp/ktp-003_train.gt.txt",
+      "expected_fields": {
+        "nik": "3174011107791003",
+        "fullName": "BUDI SYAM",
+        "dateOfBirth": "1979-07-11",
+        "address": "JL. KEMANG TIMUR NO. 8 JAKARTA",
+        "expiryDate": null
+      }
+    },
+    {
+      "source_id": "KTP-004",
+      "document_type": "KTP",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "ktp/ktp-004_train.png",
+      "gt_txt_relpath": "ktp/ktp-004_train.gt.txt",
+      "expected_fields": {
+        "nik": "3578015610811004",
+        "fullName": "DEWI PRATAMA",
+        "dateOfBirth": "1981-10-16",
+        "address": "JL. MERDEKA NO. 10 SURABAYA",
+        "expiryDate": null
+      }
+    },
+    {
+      "source_id": "KTP-005",
+      "document_type": "KTP",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "ktp/ktp-005_train.png",
+      "gt_txt_relpath": "ktp/ktp-005_train.gt.txt",
+      "expected_fields": {
+        "nik": "3404012101831005",
+        "fullName": "DEDI HIDAYAT",
+        "dateOfBirth": "1983-01-21",
+        "address": "JL. DIPONEGORO NO. 24 SLEMAN",
+        "expiryDate": null
+      }
+    },
+    {
+      "source_id": "KTP-006",
+      "document_type": "KTP",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "ktp/ktp-006_train.png",
+      "gt_txt_relpath": "ktp/ktp-006_train.gt.txt",
+      "expected_fields": {
+        "nik": "3374016604851006",
+        "fullName": "FITRI KUSUMAWATI",
+        "dateOfBirth": "1985-04-26",
+        "address": "JL. GATOT SUBROTO NO. 21 SEMARANG",
+        "expiryDate": null
+      }
+    },
+    {
+      "source_id": "KTP-007",
+      "document_type": "KTP",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "ktp/ktp-007_train.png",
+      "gt_txt_relpath": "ktp/ktp-007_train.gt.txt",
+      "expected_fields": {
+        "nik": "7371010407871007",
+        "fullName": "FAJAR MAHENDRA",
+        "dateOfBirth": "1987-07-04",
+        "address": "JL. SUDIRMAN NO. 45 MAKASSAR",
+        "expiryDate": null
+      }
+    },
+    {
+      "source_id": "KTP-008",
+      "document_type": "KTP",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "ktp/ktp-008_train.png",
+      "gt_txt_relpath": "ktp/ktp-008_train.gt.txt",
+      "expected_fields": {
+        "nik": "5171014910891008",
+        "fullName": "INTAN WIJAYA",
+        "dateOfBirth": "1989-10-09",
+        "address": "JL. PAHLAWAN NO. 17 DENPASAR",
+        "expiryDate": null
+      }
+    },
+    {
+      "source_id": "KTP-009",
+      "document_type": "KTP",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "ktp/ktp-009_train.png",
+      "gt_txt_relpath": "ktp/ktp-009_train.gt.txt",
+      "expected_fields": {
+        "nik": "1271011401911009",
+        "fullName": "HENDRA RAHMAWATI",
+        "dateOfBirth": "1991-01-14",
+        "address": "JL. KALIURANG NO. 7 MEDAN",
+        "expiryDate": null
+      }
+    },
+    {
+      "source_id": "KTP-010",
+      "document_type": "KTP",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "ktp/ktp-010_train.png",
+      "gt_txt_relpath": "ktp/ktp-010_train.gt.txt",
+      "expected_fields": {
+        "nik": "3671015904931010",
+        "fullName": "LESTARI NASUTION",
+        "dateOfBirth": "1993-04-19",
+        "address": "JL. AHMAD YANI NO. 33 TANGERANG",
+        "expiryDate": null
+      }
+    },
+    {
+      "source_id": "KTP-011",
+      "document_type": "KTP",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "ktp/ktp-011_train.png",
+      "gt_txt_relpath": "ktp/ktp-011_train.gt.txt",
+      "expected_fields": {
+        "nik": "7471012407951011",
+        "fullName": "JOKO SANTOSO",
+        "dateOfBirth": "1995-07-24",
+        "address": "JL. LAUTE NO. 92 KENDARI",
+        "expiryDate": null
+      }
+    },
+    {
+      "source_id": "KTP-012",
+      "document_type": "KTP",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "ktp/ktp-012_train.png",
+      "gt_txt_relpath": "ktp/ktp-012_train.gt.txt",
+      "expected_fields": {
+        "nik": "3273014210971012",
+        "fullName": "MAYA NUGROHO",
+        "dateOfBirth": "1997-10-02",
+        "address": "JL. SUKASARI NO. 12 BANDUNG",
+        "expiryDate": null
+      }
+    },
+    {
+      "source_id": "KTP-013",
+      "document_type": "KTP",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "ktp/ktp-013_train.png",
+      "gt_txt_relpath": "ktp/ktp-013_train.gt.txt",
+      "expected_fields": {
+        "nik": "3174010701991013",
+        "fullName": "RIZKY SYAM",
+        "dateOfBirth": "1999-01-07",
+        "address": "JL. KEMANG TIMUR NO. 8 JAKARTA",
+        "expiryDate": null
+      }
+    },
+    {
+      "source_id": "KTP-014",
+      "document_type": "KTP",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "ktp/ktp-014_train.png",
+      "gt_txt_relpath": "ktp/ktp-014_train.gt.txt",
+      "expected_fields": {
+        "nik": "3578015204011014",
+        "fullName": "NINA PRATAMA",
+        "dateOfBirth": "2001-04-12",
+        "address": "JL. MERDEKA NO. 10 SURABAYA",
+        "expiryDate": null
+      }
+    },
+    {
+      "source_id": "KTP-015",
+      "document_type": "KTP",
+      "split": "val",
+      "condition": "baik",
+      "image_relpath": "ktp/ktp-015_val.png",
+      "gt_txt_relpath": "ktp/ktp-015_val.gt.txt",
+      "expected_fields": {
+        "nik": "3404011707761015",
+        "fullName": "TARIQ HIDAYAT",
+        "dateOfBirth": "1976-07-17",
+        "address": "JL. DIPONEGORO NO. 24 SLEMAN",
+        "expiryDate": null
+      }
+    },
+    {
+      "source_id": "KTP-016",
+      "document_type": "KTP",
+      "split": "val",
+      "condition": "baik",
+      "image_relpath": "ktp/ktp-016_val.png",
+      "gt_txt_relpath": "ktp/ktp-016_val.gt.txt",
+      "expected_fields": {
+        "nik": "3374016210781016",
+        "fullName": "PUTRI KUSUMAWATI",
+        "dateOfBirth": "1978-10-22",
+        "address": "JL. GATOT SUBROTO NO. 21 SEMARANG",
+        "expiryDate": null
+      }
+    },
+    {
+      "source_id": "KTP-017",
+      "document_type": "KTP",
+      "split": "val",
+      "condition": "baik",
+      "image_relpath": "ktp/ktp-017_val.png",
+      "gt_txt_relpath": "ktp/ktp-017_val.gt.txt",
+      "expected_fields": {
+        "nik": "7371012701801017",
+        "fullName": "WAHYU MAHENDRA",
+        "dateOfBirth": "1980-01-27",
+        "address": "JL. SUDIRMAN NO. 45 MAKASSAR",
+        "expiryDate": null
+      }
+    },
+    {
+      "source_id": "KTP-018",
+      "document_type": "KTP",
+      "split": "test",
+      "condition": "baik",
+      "image_relpath": "ktp/ktp-018_test.png",
+      "gt_txt_relpath": "ktp/ktp-018_test.gt.txt",
+      "expected_fields": {
+        "nik": "5171014504821018",
+        "fullName": "RINA WIJAYA",
+        "dateOfBirth": "1982-04-05",
+        "address": "JL. PAHLAWAN NO. 17 DENPASAR",
+        "expiryDate": null
+      }
+    },
+    {
+      "source_id": "KTP-019",
+      "document_type": "KTP",
+      "split": "test",
+      "condition": "baik",
+      "image_relpath": "ktp/ktp-019_test.png",
+      "gt_txt_relpath": "ktp/ktp-019_test.gt.txt",
+      "expected_fields": {
+        "nik": "1271011007841019",
+        "fullName": "ZULFIKAR RAHMAWATI",
+        "dateOfBirth": "1984-07-10",
+        "address": "JL. KALIURANG NO. 7 MEDAN",
+        "expiryDate": null
+      }
+    },
+    {
+      "source_id": "KTP-020",
+      "document_type": "KTP",
+      "split": "test",
+      "condition": "baik",
+      "image_relpath": "ktp/ktp-020_test.png",
+      "gt_txt_relpath": "ktp/ktp-020_test.gt.txt",
+      "expected_fields": {
+        "nik": "3671015510861020",
+        "fullName": "SITI NASUTION",
+        "dateOfBirth": "1986-10-15",
+        "address": "JL. AHMAD YANI NO. 33 TANGERANG",
+        "expiryDate": null
+      }
+    },
+    {
+      "source_id": "SIM-001",
+      "document_type": "SIM",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "sim/sim-001_train.png",
+      "gt_txt_relpath": "sim/sim-001_train.gt.txt",
+      "expected_fields": {
+        "licenseClass": "A",
+        "licenseNumber": "3100-7501-000100",
+        "fullName": "ANDI SANTOSO",
+        "dateOfBirth": "1975-01-01",
+        "expiryDate": "2026-12-31"
+      }
+    },
+    {
+      "source_id": "SIM-002",
+      "document_type": "SIM",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "sim/sim-002_train.png",
+      "gt_txt_relpath": "sim/sim-002_train.gt.txt",
+      "expected_fields": {
+        "licenseClass": "C",
+        "licenseNumber": "3117-7704-000101",
+        "fullName": "AYU NUGROHO",
+        "dateOfBirth": "1977-04-06",
+        "expiryDate": "2029-06-06"
+      }
+    },
+    {
+      "source_id": "SIM-003",
+      "document_type": "SIM",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "sim/sim-003_train.png",
+      "gt_txt_relpath": "sim/sim-003_train.gt.txt",
+      "expected_fields": {
+        "licenseClass": "C",
+        "licenseNumber": "3134-7907-000102",
+        "fullName": "BUDI SYAM",
+        "dateOfBirth": "1979-07-11",
+        "expiryDate": "2030-12-08"
+      }
+    },
+    {
+      "source_id": "SIM-004",
+      "document_type": "SIM",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "sim/sim-004_train.png",
+      "gt_txt_relpath": "sim/sim-004_train.gt.txt",
+      "expected_fields": {
+        "licenseClass": "A",
+        "licenseNumber": "3151-8110-000103",
+        "fullName": "DEWI PRATAMA",
+        "dateOfBirth": "1981-10-16",
+        "expiryDate": "2027-01-16"
+      }
+    },
+    {
+      "source_id": "SIM-005",
+      "document_type": "SIM",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "sim/sim-005_train.png",
+      "gt_txt_relpath": "sim/sim-005_train.gt.txt",
+      "expected_fields": {
+        "licenseClass": "B I",
+        "licenseNumber": "3168-8301-000104",
+        "fullName": "DEDI HIDAYAT",
+        "dateOfBirth": "1983-01-21",
+        "expiryDate": "2029-06-06"
+      }
+    },
+    {
+      "source_id": "SIM-006",
+      "document_type": "SIM",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "sim/sim-006_train.png",
+      "gt_txt_relpath": "sim/sim-006_train.gt.txt",
+      "expected_fields": {
+        "licenseClass": "A",
+        "licenseNumber": "3185-8504-000105",
+        "fullName": "FITRI KUSUMAWATI",
+        "dateOfBirth": "1985-04-26",
+        "expiryDate": "2028-03-13"
+      }
+    },
+    {
+      "source_id": "SIM-007",
+      "document_type": "SIM",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "sim/sim-007_train.png",
+      "gt_txt_relpath": "sim/sim-007_train.gt.txt",
+      "expected_fields": {
+        "licenseClass": "C",
+        "licenseNumber": "3202-8707-000106",
+        "fullName": "FAJAR MAHENDRA",
+        "dateOfBirth": "1987-07-04",
+        "expiryDate": "2029-06-06"
+      }
+    },
+    {
+      "source_id": "SIM-008",
+      "document_type": "SIM",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "sim/sim-008_train.png",
+      "gt_txt_relpath": "sim/sim-008_train.gt.txt",
+      "expected_fields": {
+        "licenseClass": "C",
+        "licenseNumber": "3219-8910-000107",
+        "fullName": "INTAN WIJAYA",
+        "dateOfBirth": "1989-10-09",
+        "expiryDate": "2029-06-06"
+      }
+    },
+    {
+      "source_id": "SIM-009",
+      "document_type": "SIM",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "sim/sim-009_train.png",
+      "gt_txt_relpath": "sim/sim-009_train.gt.txt",
+      "expected_fields": {
+        "licenseClass": "A",
+        "licenseNumber": "3236-9101-000108",
+        "fullName": "HENDRA RAHMAWATI",
+        "dateOfBirth": "1991-01-14",
+        "expiryDate": "2027-01-16"
+      }
+    },
+    {
+      "source_id": "SIM-010",
+      "document_type": "SIM",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "sim/sim-010_train.png",
+      "gt_txt_relpath": "sim/sim-010_train.gt.txt",
+      "expected_fields": {
+        "licenseClass": "B I",
+        "licenseNumber": "3253-9304-000109",
+        "fullName": "LESTARI NASUTION",
+        "dateOfBirth": "1993-04-19",
+        "expiryDate": "2029-06-06"
+      }
+    },
+    {
+      "source_id": "SIM-011",
+      "document_type": "SIM",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "sim/sim-011_train.png",
+      "gt_txt_relpath": "sim/sim-011_train.gt.txt",
+      "expected_fields": {
+        "licenseClass": "A",
+        "licenseNumber": "3270-9507-000110",
+        "fullName": "JOKO SANTOSO",
+        "dateOfBirth": "1995-07-24",
+        "expiryDate": "2026-12-31"
+      }
+    },
+    {
+      "source_id": "SIM-012",
+      "document_type": "SIM",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "sim/sim-012_train.png",
+      "gt_txt_relpath": "sim/sim-012_train.gt.txt",
+      "expected_fields": {
+        "licenseClass": "C",
+        "licenseNumber": "3287-9710-000111",
+        "fullName": "MAYA NUGROHO",
+        "dateOfBirth": "1997-10-02",
+        "expiryDate": "2026-12-31"
+      }
+    },
+    {
+      "source_id": "SIM-013",
+      "document_type": "SIM",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "sim/sim-013_train.png",
+      "gt_txt_relpath": "sim/sim-013_train.gt.txt",
+      "expected_fields": {
+        "licenseClass": "C",
+        "licenseNumber": "3304-9901-000112",
+        "fullName": "RIZKY SYAM",
+        "dateOfBirth": "1999-01-07",
+        "expiryDate": "2026-12-31"
+      }
+    },
+    {
+      "source_id": "SIM-014",
+      "document_type": "SIM",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "sim/sim-014_train.png",
+      "gt_txt_relpath": "sim/sim-014_train.gt.txt",
+      "expected_fields": {
+        "licenseClass": "A",
+        "licenseNumber": "3321-0104-000113",
+        "fullName": "NINA PRATAMA",
+        "dateOfBirth": "2001-04-12",
+        "expiryDate": "2030-12-08"
+      }
+    },
+    {
+      "source_id": "SIM-015",
+      "document_type": "SIM",
+      "split": "val",
+      "condition": "baik",
+      "image_relpath": "sim/sim-015_val.png",
+      "gt_txt_relpath": "sim/sim-015_val.gt.txt",
+      "expected_fields": {
+        "licenseClass": "B I",
+        "licenseNumber": "3338-7607-000114",
+        "fullName": "TARIQ HIDAYAT",
+        "dateOfBirth": "1976-07-17",
+        "expiryDate": "2027-01-16"
+      }
+    },
+    {
+      "source_id": "SIM-016",
+      "document_type": "SIM",
+      "split": "val",
+      "condition": "baik",
+      "image_relpath": "sim/sim-016_val.png",
+      "gt_txt_relpath": "sim/sim-016_val.gt.txt",
+      "expected_fields": {
+        "licenseClass": "A",
+        "licenseNumber": "3355-7810-000115",
+        "fullName": "PUTRI KUSUMAWATI",
+        "dateOfBirth": "1978-10-22",
+        "expiryDate": "2027-04-18"
+      }
+    },
+    {
+      "source_id": "SIM-017",
+      "document_type": "SIM",
+      "split": "val",
+      "condition": "baik",
+      "image_relpath": "sim/sim-017_val.png",
+      "gt_txt_relpath": "sim/sim-017_val.gt.txt",
+      "expected_fields": {
+        "licenseClass": "C",
+        "licenseNumber": "3372-8001-000116",
+        "fullName": "WAHYU MAHENDRA",
+        "dateOfBirth": "1980-01-27",
+        "expiryDate": "2027-04-18"
+      }
+    },
+    {
+      "source_id": "SIM-018",
+      "document_type": "SIM",
+      "split": "test",
+      "condition": "baik",
+      "image_relpath": "sim/sim-018_test.png",
+      "gt_txt_relpath": "sim/sim-018_test.gt.txt",
+      "expected_fields": {
+        "licenseClass": "C",
+        "licenseNumber": "3389-8204-000117",
+        "fullName": "RINA WIJAYA",
+        "dateOfBirth": "1982-04-05",
+        "expiryDate": "2030-12-08"
+      }
+    },
+    {
+      "source_id": "SIM-019",
+      "document_type": "SIM",
+      "split": "test",
+      "condition": "baik",
+      "image_relpath": "sim/sim-019_test.png",
+      "gt_txt_relpath": "sim/sim-019_test.gt.txt",
+      "expected_fields": {
+        "licenseClass": "A",
+        "licenseNumber": "3406-8407-000118",
+        "fullName": "ZULFIKAR RAHMAWATI",
+        "dateOfBirth": "1984-07-10",
+        "expiryDate": "2030-12-08"
+      }
+    },
+    {
+      "source_id": "SIM-020",
+      "document_type": "SIM",
+      "split": "test",
+      "condition": "baik",
+      "image_relpath": "sim/sim-020_test.png",
+      "gt_txt_relpath": "sim/sim-020_test.gt.txt",
+      "expected_fields": {
+        "licenseClass": "B I",
+        "licenseNumber": "3423-8610-000119",
+        "fullName": "SITI NASUTION",
+        "dateOfBirth": "1986-10-15",
+        "expiryDate": "2030-12-08"
+      }
+    },
+    {
+      "source_id": "STNK-001",
+      "document_type": "STNK",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "stnk/stnk-001_train.png",
+      "gt_txt_relpath": "stnk/stnk-001_train.gt.txt",
+      "expected_fields": {
+        "plateNumber": "DT 1100 XA",
+        "ownerName": "ANDI SANTOSO",
+        "annualDueDate": "2027-03-19",
+        "expiryDate": "2030-03-19"
+      }
+    },
+    {
+      "source_id": "STNK-002",
+      "document_type": "STNK",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "stnk/stnk-002_train.png",
+      "gt_txt_relpath": "stnk/stnk-002_train.gt.txt",
+      "expected_fields": {
+        "plateNumber": "D 1137 YB",
+        "ownerName": "AYU NUGROHO",
+        "annualDueDate": "2027-11-04",
+        "expiryDate": "2030-11-04"
+      }
+    },
+    {
+      "source_id": "STNK-003",
+      "document_type": "STNK",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "stnk/stnk-003_train.png",
+      "gt_txt_relpath": "stnk/stnk-003_train.gt.txt",
+      "expected_fields": {
+        "plateNumber": "B 1174 ZA",
+        "ownerName": "BUDI SYAM",
+        "annualDueDate": "2026-12-29",
+        "expiryDate": "2029-12-29"
+      }
+    },
+    {
+      "source_id": "STNK-004",
+      "document_type": "STNK",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "stnk/stnk-004_train.png",
+      "gt_txt_relpath": "stnk/stnk-004_train.gt.txt",
+      "expected_fields": {
+        "plateNumber": "L 1211 XB",
+        "ownerName": "DEWI PRATAMA",
+        "annualDueDate": "2027-11-04",
+        "expiryDate": "2030-11-04"
+      }
+    },
+    {
+      "source_id": "STNK-005",
+      "document_type": "STNK",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "stnk/stnk-005_train.png",
+      "gt_txt_relpath": "stnk/stnk-005_train.gt.txt",
+      "expected_fields": {
+        "plateNumber": "AB 1248 YA",
+        "ownerName": "DEDI HIDAYAT",
+        "annualDueDate": "2027-11-04",
+        "expiryDate": "2030-11-04"
+      }
+    },
+    {
+      "source_id": "STNK-006",
+      "document_type": "STNK",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "stnk/stnk-006_train.png",
+      "gt_txt_relpath": "stnk/stnk-006_train.gt.txt",
+      "expected_fields": {
+        "plateNumber": "H 1285 ZB",
+        "ownerName": "FITRI KUSUMAWATI",
+        "annualDueDate": "2027-11-04",
+        "expiryDate": "2030-11-04"
+      }
+    },
+    {
+      "source_id": "STNK-007",
+      "document_type": "STNK",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "stnk/stnk-007_train.png",
+      "gt_txt_relpath": "stnk/stnk-007_train.gt.txt",
+      "expected_fields": {
+        "plateNumber": "DD 1322 XA",
+        "ownerName": "FAJAR MAHENDRA",
+        "annualDueDate": "2027-07-17",
+        "expiryDate": "2030-07-17"
+      }
+    },
+    {
+      "source_id": "STNK-008",
+      "document_type": "STNK",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "stnk/stnk-008_train.png",
+      "gt_txt_relpath": "stnk/stnk-008_train.gt.txt",
+      "expected_fields": {
+        "plateNumber": "DK 1359 YB",
+        "ownerName": "INTAN WIJAYA",
+        "annualDueDate": "2027-07-17",
+        "expiryDate": "2030-07-17"
+      }
+    },
+    {
+      "source_id": "STNK-009",
+      "document_type": "STNK",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "stnk/stnk-009_train.png",
+      "gt_txt_relpath": "stnk/stnk-009_train.gt.txt",
+      "expected_fields": {
+        "plateNumber": "BK 1396 ZA",
+        "ownerName": "HENDRA RAHMAWATI",
+        "annualDueDate": "2026-12-29",
+        "expiryDate": "2029-12-29"
+      }
+    },
+    {
+      "source_id": "STNK-010",
+      "document_type": "STNK",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "stnk/stnk-010_train.png",
+      "gt_txt_relpath": "stnk/stnk-010_train.gt.txt",
+      "expected_fields": {
+        "plateNumber": "A 1433 XB",
+        "ownerName": "LESTARI NASUTION",
+        "annualDueDate": "2026-12-29",
+        "expiryDate": "2029-12-29"
+      }
+    },
+    {
+      "source_id": "STNK-011",
+      "document_type": "STNK",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "stnk/stnk-011_train.png",
+      "gt_txt_relpath": "stnk/stnk-011_train.gt.txt",
+      "expected_fields": {
+        "plateNumber": "DT 1470 YA",
+        "ownerName": "JOKO SANTOSO",
+        "annualDueDate": "2027-03-19",
+        "expiryDate": "2030-03-19"
+      }
+    },
+    {
+      "source_id": "STNK-012",
+      "document_type": "STNK",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "stnk/stnk-012_train.png",
+      "gt_txt_relpath": "stnk/stnk-012_train.gt.txt",
+      "expected_fields": {
+        "plateNumber": "D 1507 ZB",
+        "ownerName": "MAYA NUGROHO",
+        "annualDueDate": "2027-07-17",
+        "expiryDate": "2030-07-17"
+      }
+    },
+    {
+      "source_id": "STNK-013",
+      "document_type": "STNK",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "stnk/stnk-013_train.png",
+      "gt_txt_relpath": "stnk/stnk-013_train.gt.txt",
+      "expected_fields": {
+        "plateNumber": "B 1544 XA",
+        "ownerName": "RIZKY SYAM",
+        "annualDueDate": "2027-07-17",
+        "expiryDate": "2030-07-17"
+      }
+    },
+    {
+      "source_id": "STNK-014",
+      "document_type": "STNK",
+      "split": "train",
+      "condition": "baik",
+      "image_relpath": "stnk/stnk-014_train.png",
+      "gt_txt_relpath": "stnk/stnk-014_train.gt.txt",
+      "expected_fields": {
+        "plateNumber": "L 1581 YB",
+        "ownerName": "NINA PRATAMA",
+        "annualDueDate": "2027-03-19",
+        "expiryDate": "2030-03-19"
+      }
+    },
+    {
+      "source_id": "STNK-015",
+      "document_type": "STNK",
+      "split": "val",
+      "condition": "baik",
+      "image_relpath": "stnk/stnk-015_val.png",
+      "gt_txt_relpath": "stnk/stnk-015_val.gt.txt",
+      "expected_fields": {
+        "plateNumber": "AB 1618 ZA",
+        "ownerName": "TARIQ HIDAYAT",
+        "annualDueDate": "2027-07-17",
+        "expiryDate": "2030-07-17"
+      }
+    },
+    {
+      "source_id": "STNK-016",
+      "document_type": "STNK",
+      "split": "val",
+      "condition": "baik",
+      "image_relpath": "stnk/stnk-016_val.png",
+      "gt_txt_relpath": "stnk/stnk-016_val.gt.txt",
+      "expected_fields": {
+        "plateNumber": "H 1655 XB",
+        "ownerName": "PUTRI KUSUMAWATI",
+        "annualDueDate": "2027-03-19",
+        "expiryDate": "2030-03-19"
+      }
+    },
+    {
+      "source_id": "STNK-017",
+      "document_type": "STNK",
+      "split": "val",
+      "condition": "baik",
+      "image_relpath": "stnk/stnk-017_val.png",
+      "gt_txt_relpath": "stnk/stnk-017_val.gt.txt",
+      "expected_fields": {
+        "plateNumber": "DD 1692 YA",
+        "ownerName": "WAHYU MAHENDRA",
+        "annualDueDate": "2027-07-17",
+        "expiryDate": "2030-07-17"
+      }
+    },
+    {
+      "source_id": "STNK-018",
+      "document_type": "STNK",
+      "split": "test",
+      "condition": "baik",
+      "image_relpath": "stnk/stnk-018_test.png",
+      "gt_txt_relpath": "stnk/stnk-018_test.gt.txt",
+      "expected_fields": {
+        "plateNumber": "DK 1729 ZB",
+        "ownerName": "RINA WIJAYA",
+        "annualDueDate": "2027-11-04",
+        "expiryDate": "2030-11-04"
+      }
+    },
+    {
+      "source_id": "STNK-019",
+      "document_type": "STNK",
+      "split": "test",
+      "condition": "baik",
+      "image_relpath": "stnk/stnk-019_test.png",
+      "gt_txt_relpath": "stnk/stnk-019_test.gt.txt",
+      "expected_fields": {
+        "plateNumber": "BK 1766 XA",
+        "ownerName": "ZULFIKAR RAHMAWATI",
+        "annualDueDate": "2026-12-29",
+        "expiryDate": "2029-12-29"
+      }
+    },
+    {
+      "source_id": "STNK-020",
+      "document_type": "STNK",
+      "split": "test",
+      "condition": "baik",
+      "image_relpath": "stnk/stnk-020_test.png",
+      "gt_txt_relpath": "stnk/stnk-020_test.gt.txt",
+      "expected_fields": {
+        "plateNumber": "A 1803 YB",
+        "ownerName": "SITI NASUTION",
+        "annualDueDate": "2027-03-19",
+        "expiryDate": "2030-03-19"
+      }
+    }
+  ]
+}
