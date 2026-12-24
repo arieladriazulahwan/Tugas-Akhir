@@ -1,7 +1,7 @@
 -- =========================================================
 -- DATABASE: dokumen_masa_berlaku
 -- Aplikasi Pengelolaan Dokumen dan Masa Berlaku
--- Multi-User Authentication & 3 Official Document Types (KTP, SIM, STNK)
+-- Multi-User Authentication & 3 Dokumen Sasaran (SIM, STNK, SPPT PBB-P2)
 --
 -- Catatan:
 -- File ini merupakan dokumentasi rancangan skema database.
@@ -49,7 +49,7 @@ COMMENT = 'Akun pengguna aplikasi untuk kontrol akses dan kepemilikan data dokum
 -- =========================================================
 -- TABEL 2: documents
 -- Tujuan:
--- Menyimpan data utama 3 dokumen resmi Indonesia (KTP-el, SIM, STNK).
+-- Menyimpan data utama 3 dokumen bermasa berlaku Indonesia (SIM, STNK, SPPT PBB-P2).
 -- Setiap dokumen terikat pada user_id pemilik akun.
 -- =========================================================
 
@@ -60,33 +60,33 @@ CREATE TABLE IF NOT EXISTS documents (
     user_id BIGINT UNSIGNED NOT NULL
     COMMENT 'ID pengguna pemilik dokumen. Mengacu pada tabel users.id',
 
-    document_type ENUM('KTP', 'SIM', 'STNK') NOT NULL
-    COMMENT 'Kategori dokumen resmi: KTP (KTP-el), SIM, atau STNK',
+    document_type ENUM('SIM', 'STNK', 'PBB') NOT NULL
+    COMMENT 'Kategori dokumen bermasa berlaku: SIM, STNK, atau PBB (SPPT PBB-P2)',
 
     document_number VARCHAR(100) NULL
-    COMMENT 'Nomor identitas yang tercantum pada dokumen fisik (NIK, No SIM, No Registrasi/Plat STNK)',
+    COMMENT 'Nomor identifikasi dokumen (Nomor SIM, NRKB/Plat STNK, atau NOP 18 digit PBB)',
 
     document_name VARCHAR(150) NOT NULL
-    COMMENT 'Label tampilan dokumen, misalnya KTP Pribadi, SIM C Motor, STNK Vario',
+    COMMENT 'Label tampilan dokumen, misalnya SIM C Motor, STNK Vario, SPPT PBB Rumah',
 
     holder_name VARCHAR(150) NULL
-    COMMENT 'Nama pemilik dokumen sebagaimana tercantum pada fisik dokumen',
+    COMMENT 'Nama pemegang/pemilik/wajib pajak sebagaimana tercantum pada dokumen',
 
     issue_date DATE NULL
-    COMMENT 'Tanggal penerbitan dokumen. NULL jika tidak tertera atau tidak terbaca',
+    COMMENT 'Tanggal penerbitan atau penetapan dokumen (NON_EXPIRY_DATE). NULL jika tidak tertera',
 
-    expiry_date DATE NULL
-    COMMENT 'Tanggal berakhir masa berlaku dokumen (5 tahunan SIM/STNK). NULL untuk KTP-el (seumur hidup)',
+    expiry_date DATE NOT NULL
+    COMMENT 'Tanggal berakhir masa berlaku / jatuh tempo utama (5 tahunan SIM/STNK atau tahunan SPPT PBB)',
 
     annual_due_date DATE NULL
-    COMMENT 'Tanggal jatuh tempo kewajiban pajak tahunan (khusus PKB 1 tahunan STNK)',
+    COMMENT 'Tanggal jatuh tempo pajak tahunan PKB (khusus siklus ganda STNK)',
 
     notes TEXT NULL
-    COMMENT 'Catatan tambahan pengguna (alamat, lokasi Satpas/Samsat, nomor rangka/mesin)',
+    COMMENT 'Catatan tambahan pengguna (alamat/letak objek pajak, Satpas/Samsat, ketetapan PBB)',
 
     status ENUM('ACTIVE', 'EXPIRING', 'EXPIRED')
         NOT NULL DEFAULT 'ACTIVE'
-    COMMENT 'Status masa berlaku dokumen (ACTIVE = aman, EXPIRING = <= 30 hari, EXPIRED = lewat)',
+    COMMENT 'Status masa berlaku dokumen (ACTIVE = aman >30 hari, EXPIRING = <=30 hari, EXPIRED = lewat)',
 
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
     COMMENT 'Waktu data dokumen pertama kali disimpan',
@@ -102,16 +102,17 @@ CREATE TABLE IF NOT EXISTS documents (
 
     INDEX idx_documents_user_id (user_id),
     INDEX idx_documents_expiry_date (expiry_date),
+    INDEX idx_documents_annual_due_date (annual_due_date),
     INDEX idx_documents_type (document_type)
 )
-COMMENT = 'Data utama dokumen identitas milik pengguna terotentikasi';
+COMMENT = 'Data utama dokumen bermasa berlaku milik pengguna terotentikasi';
 
 
 -- =========================================================
 -- TABEL 3: extraction_results
 -- Tujuan:
--- Menyimpan riwayat hasil OCR dan proses Hybrid Information Extraction
--- untuk keperluan evaluasi akurasi dan jejak verifikasi.
+-- Menyimpan riwayat hasil OCR tersamar (PII masked) dan Dual-Metric HIE
+-- beserta skor keyakinan pemilahan peran tanggal.
 -- =========================================================
 
 CREATE TABLE IF NOT EXISTS extraction_results (
@@ -122,19 +123,19 @@ CREATE TABLE IF NOT EXISTS extraction_results (
     COMMENT 'ID dokumen yang menjadi sumber proses OCR dan ekstraksi',
 
     raw_text LONGTEXT NULL
-    COMMENT 'Teks mentah keluaran OCR Tesseract sebelum diproses HIE',
+    COMMENT 'Teks mentah keluaran OCR yang telah disamarkan informasi sensitifnya (PII masking)',
 
     extracted_data JSON NULL
-    COMMENT 'Data entitas terstruktur hasil HIE (nomor, nama, tanggal, dll.) dalam format JSON',
+    COMMENT 'Data entitas terstruktur hasil Dual-Metric HIE (nomor, nama, tanggal, dll.) dalam format JSON',
 
     extraction_method VARCHAR(100) NULL
-    COMMENT 'Metode atau versi pipeline ekstraksi yang digunakan (misal: OCR+HYBRID_IE)',
+    COMMENT 'Metode/skema ekstraksi yang digunakan (misal: OCR+HYBRID_IE)',
 
-    confidence_score DECIMAL(5,4) NULL
-    COMMENT 'Nilai keyakinan model klasifikasi/ekstraksi (rentang 0.0000 sampai 1.0000)',
+    date_role_confidence DECIMAL(5,2) NULL
+    COMMENT 'Skor keyakinan klasifikasi peran tanggal (0.00 sampai 0.99, ambang tau_c = 0.70)',
 
     is_confirmed BOOLEAN NOT NULL DEFAULT FALSE
-    COMMENT 'Status apakah hasil ekstraksi sudah diperiksa dan disetujui pengguna',
+    COMMENT 'Status apakah hasil ekstraksi sudah diperiksa pengguna (Human-in-the-Loop)',
 
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
     COMMENT 'Waktu hasil ekstraksi dicatat',
@@ -146,7 +147,7 @@ CREATE TABLE IF NOT EXISTS extraction_results (
 
     INDEX idx_extraction_document_id (document_id)
 )
-COMMENT = 'Riwayat hasil OCR dan Hybrid Information Extraction untuk evaluasi';
+COMMENT = 'Riwayat hasil OCR tersamar, klasifikasi peran tanggal, dan Dual-Metric HIE';
 
 
 -- =========================================================
@@ -167,16 +168,16 @@ CREATE TABLE IF NOT EXISTS document_versions (
     COMMENT 'Nomor dokumen sebelum diperbarui',
 
     previous_expiry_date DATE NULL
-    COMMENT 'Tanggal kedaluwarsa dokumen sebelum diperbarui',
+    COMMENT 'Tanggal jatuh tempo / kedaluwarsa sebelum diperbarui',
 
     new_document_number VARCHAR(100) NULL
     COMMENT 'Nomor dokumen setelah diperbarui',
 
     new_expiry_date DATE NULL
-    COMMENT 'Tanggal kedaluwarsa baru setelah dokumen diperpanjang (NULL untuk KTP-el seumur hidup)',
+    COMMENT 'Tanggal jatuh tempo / kedaluwarsa baru setelah dokumen diperpanjang',
 
     change_notes TEXT NULL
-    COMMENT 'Keterangan perpanjangan atau catatan pembaharuan',
+    COMMENT 'Keterangan perpanjangan atau catatan pembaruan',
 
     changed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
     COMMENT 'Waktu perubahan data dokumen dicatat',
@@ -194,8 +195,7 @@ COMMENT = 'Riwayat audit trail perubahan dan perpanjangan dokumen';
 -- =========================================================
 -- TABEL 5: reminders
 -- Tujuan:
--- Menyimpan jadwal pengingat masa berlaku dokumen.
--- Jadwal dihitung otomatis berdasarkan tanggal kedaluwarsa dokumen.
+-- Menyimpan jadwal pengingat masa berlaku dokumen (jarak aktif <= 1 tahun).
 -- =========================================================
 
 CREATE TABLE IF NOT EXISTS reminders (

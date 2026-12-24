@@ -1,7 +1,7 @@
 -- =========================================================
 -- SEED DATA: dokumen_masa_berlaku
--- Data awal pengujian fitur Multi-User, 3 Jenis Dokumen Resmi
--- (KTP-el, SIM, STNK), Event Reminder, dan Audit Trail.
+-- Data awal pengujian fitur Multi-User, 3 Dokumen Bermasa Berlaku
+-- (SIM, STNK, SPPT PBB-P2), Event Reminder, dan Audit Trail.
 -- =========================================================
 
 USE dokumen_masa_berlaku;
@@ -13,14 +13,6 @@ TRUNCATE TABLE extraction_results;
 TRUNCATE TABLE documents;
 TRUNCATE TABLE users;
 SET FOREIGN_KEY_CHECKS = 1;
-
--- =========================================================
--- 1. SEED TABEL: users
--- Dua akun pengujian untuk memverifikasi isolasi kepemilikan data:
--- Akun 1: Budi Santoso (budi@example.com)
--- Akun 2: Siti Rahmawati (siti@example.com)
--- Hash password: bcrypt hash dari kata sandi "Password123!"
--- =========================================================
 
 INSERT INTO users (
     id,
@@ -41,14 +33,6 @@ INSERT INTO users (
     '$2a$10$Wq3q6.wz6L2aCq9gU1ZtSeM7I7Q7t6B6N5U6O6P6Q6R6S6T6U6V6W'
 );
 
-
--- =========================================================
--- 2. SEED TABEL: documents
--- Menampung 3 jenis dokumen resmi: KTP, SIM, STNK
--- Dokumen 1 s/d 3 milik Pengguna 1 (Budi)
--- Dokumen 4 milik Pengguna 2 (Siti) untuk verifikasi isolasi akses
--- =========================================================
-
 INSERT INTO documents (
     id,
     user_id,
@@ -62,22 +46,22 @@ INSERT INTO documents (
     notes,
     status
 ) VALUES
--- Dokumen 1: KTP-el (User 1 - Seumur Hidup, expiry_date NULL)
+-- Dokumen 1: SPPT PBB-P2 (User 1 - Jatuh Tempo Tahunan 21 Hari Lagi)
 (
     1,
     1,
-    'KTP',
-    '3273011508880001',
-    'e-KTP Pribadi',
+    'PBB',
+    '72.71.010.001.001-0123.0',
+    'SPPT PBB Rumah Palu 2026',
     'BUDI SANTOSO',
-    '2018-05-10',
+    '2026-02-10',
+    DATE_ADD(CURDATE(), INTERVAL 21 DAY),
     NULL,
-    NULL,
-    'KTP Elektronik Republik Indonesia. Berlaku seumur hidup, tidak memerlukan pengingat tahunan.',
-    'ACTIVE'
+    'Letak Objek: JL. MOH. YAMIN NO. 15 PALU | Tahun Pajak: 2026 | Ketetapan: Rp 245.000',
+    'EXPIRING'
 ),
 
--- Dokumen 2: SIM C Motor (User 1 - Aktif jangka panjang)
+-- Dokumen 2: SIM C Motor (User 1 - Siklus 5 Tahunan)
 (
     2,
     1,
@@ -88,26 +72,26 @@ INSERT INTO documents (
     '2023-06-16',
     '2028-06-16',
     NULL,
-    'SIM C Satpas Polrestabes Bandung.',
+    'SIM C Satpas Palu.',
     'ACTIVE'
 ),
 
--- Dokumen 3: STNK Sepeda Motor (User 1 - Pajak Tahunan PKB Jatuh Tempo 20 Hari Lagi, Ganti Plat 2027)
+-- Dokumen 3: STNK Sepeda Motor (User 1 - Siklus Ganda PKB 1 Thn & Plat 5 Thn)
 (
     3,
     1,
     'STNK',
-    'D 4567 ABC',
+    'DN 4567 ABC',
     'STNK Honda Vario 160',
     'BUDI SANTOSO',
     '2022-11-05',
     '2027-11-05',
     DATE_ADD(CURDATE(), INTERVAL 20 DAY),
-    'Pajak 1 tahunan (PKB) di Samsat Bandung Tengah. Ganti plat 5 tahunan pada 2027.',
+    'Pajak 1 tahunan (PKB) di Samsat Palu. Ganti plat 5 tahunan pada 2027.',
     'EXPIRING'
 ),
 
--- Dokumen 4: SIM A Mobil (User 2: Siti Rahmawati - Memiliki masa berlaku segera habis)
+-- Dokumen 4: SIM A Mobil (User 2: Siti Rahmawati - Isolasi Akun)
 (
     4,
     2,
@@ -122,35 +106,26 @@ INSERT INTO documents (
     'EXPIRING'
 );
 
-
--- =========================================================
--- 3. SEED TABEL: extraction_results
--- Catatan evaluasi OCR & HIE untuk dokumen
--- =========================================================
-
 INSERT INTO extraction_results (
     id,
     document_id,
     raw_text,
     extracted_data,
     extraction_method,
-    confidence_score,
+    date_role_confidence,
     is_confirmed
 ) VALUES
 (
     1,
     2,
-    'SURAT IZIN MENGEMUDI C\n3242-7707-000031\n1. BUDI SANTOSO\n2. BANDUNG, 15-08-1988\n3. A-PRIA\nJL. SUKASARI NO. 12\nPEGAWAI SWASTA\nBERLAKU S/D: 16-06-2028',
+    'SURAT IZIN MENGEMUDI C\n3242-****-***031\n1. BUDI SANTOSO\n2. PALU, 15-08-1988\nALAMAT: JL. S*** [REDACTED]\nBERLAKU S/D: 16-06-2028',
     JSON_OBJECT(
         'documentType', 'SIM',
         'licenseClass', 'C',
         'licenseNumber', '3242-7707-000031',
         'fullName', 'BUDI SANTOSO',
-        'placeOfBirth', 'BANDUNG',
+        'placeOfBirth', 'PALU',
         'dateOfBirth', '1988-08-15',
-        'gender', 'Laki-laki',
-        'address', 'JL. SUKASARI NO. 12',
-        'occupation', 'PEGAWAI SWASTA',
         'expiryDate', '2028-06-16',
         'warnings', JSON_ARRAY()
     ),
@@ -160,26 +135,20 @@ INSERT INTO extraction_results (
 ),
 (
     2,
-    3,
-    'SURAT TANDA NOMOR KENDARAAN BERMOTOR\nNO. REGISTRASI: D 4567 ABC\nNAMA PEMILIK: BUDI SANTOSO\nBERLAKU SAMPAI DENGAN: 2026-11-05',
+    1,
+    'SPPT PBB TAHUN PAJAK 2026\nNOP: 72.71.***.***.***-****.0\nNAMA WAJIB PAJAK: BUDI SANTOSO\nDITETAPKAN TANGGAL: 10-02-2026',
     JSON_OBJECT(
-        'documentType', 'STNK',
-        'plateNumber', 'D 4567 ABC',
-        'ownerName', 'BUDI SANTOSO',
-        'annualDueDate', DATE_FORMAT(DATE_ADD(CURDATE(), INTERVAL 20 DAY), '%Y-%m-%d'),
-        'expiryDate', '2027-11-05',
+        'documentType', 'PBB',
+        'nop', '72.71.010.001.001-0123.0',
+        'taxYear', '2026',
+        'taxpayerName', 'BUDI SANTOSO',
+        'issueDate', '2026-02-10',
         'warnings', JSON_ARRAY()
     ),
     'OCR+HYBRID_IE',
-    0.93,
+    0.95,
     TRUE
 );
-
-
--- =========================================================
--- 4. SEED TABEL: document_versions
--- Riwayat perpanjangan audit trail
--- =========================================================
 
 INSERT INTO document_versions (
     id,
@@ -200,12 +169,6 @@ INSERT INTO document_versions (
     'Pembaruan masa berlaku SIM C untuk periode 5 tahun kedua.'
 );
 
-
--- =========================================================
--- 5. SEED TABEL: reminders
--- Jadwal pengingat berjenjang
--- =========================================================
-
 INSERT INTO reminders (
     id,
     document_id,
@@ -213,11 +176,11 @@ INSERT INTO reminders (
     reminder_type,
     status
 ) VALUES
--- Pengingat Dokumen 2 (SIM C Budi - 2028-06-16)
-(1, 2, '2028-05-17', 'BEFORE_EXPIRY', 'PENDING'),
-(2, 2, '2028-06-02', 'BEFORE_EXPIRY', 'PENDING'),
-(3, 2, '2028-06-09', 'BEFORE_EXPIRY', 'PENDING'),
-(4, 2, '2028-06-16', 'ON_EXPIRY',     'PENDING'),
+-- Pengingat Dokumen 1 (SPPT PBB Budi - Jatuh tempo 21 hari lagi)
+(1, 1, DATE_SUB(DATE_ADD(CURDATE(), INTERVAL 21 DAY), INTERVAL 30 DAY), 'BEFORE_EXPIRY', 'SENT'),
+(2, 1, DATE_SUB(DATE_ADD(CURDATE(), INTERVAL 21 DAY), INTERVAL 14 DAY), 'BEFORE_EXPIRY', 'PENDING'),
+(3, 1, DATE_SUB(DATE_ADD(CURDATE(), INTERVAL 21 DAY), INTERVAL 7 DAY),  'BEFORE_EXPIRY', 'PENDING'),
+(4, 1, DATE_ADD(CURDATE(), INTERVAL 21 DAY),                            'ON_EXPIRY',     'PENDING'),
 
 -- Pengingat Dokumen 3 (STNK Vario Budi - Pajak Tahunan PKB Jatuh tempo 20 hari lagi)
 (5, 3, DATE_SUB(DATE_ADD(CURDATE(), INTERVAL 20 DAY), INTERVAL 30 DAY), 'ANNUAL_DUE', 'SENT'),

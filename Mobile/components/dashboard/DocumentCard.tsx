@@ -6,9 +6,9 @@ import type { DocumentRecord } from "@/types/document";
 import { formatDate, getDocumentStatus } from "@/utils/documents";
 
 const icons = {
-  KTP: "person-outline",
   SIM: "car-outline",
   STNK: "document-text-outline",
+  PBB: "home-outline",
 } as const;
 
 export function DocumentCard({
@@ -41,7 +41,7 @@ export function DocumentCard({
           </Text>
           <View style={styles.typePill}>
             <Text style={styles.typePillText}>
-              {document.category === "KTP" ? "KTP-el" : document.category}
+              {document.category === "PBB" ? "SPPT PBB" : document.category}
             </Text>
           </View>
         </View>
@@ -62,13 +62,13 @@ export function DocumentCard({
               Plat TNKB (5 Thn): {formatDate(document.fiveYearDue)}
             </Text>
           </View>
-        ) : document.category === "SIM" ? (
+        ) : document.category === "PBB" ? (
           <Text style={styles.date}>
-            Berlaku sampai: {formatDate(document.expiresAt)}
+            Jatuh Tempo PBB (1 Thn): {formatDate(document.expiresAt)}
           </Text>
         ) : (
-          <Text style={styles.lifetimeText}>
-            Berlaku Seumur Hidup (UU No. 24/2013)
+          <Text style={styles.date}>
+            Berlaku sampai (5 Thn): {formatDate(document.expiresAt)}
           </Text>
         )}
 

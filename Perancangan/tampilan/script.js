@@ -1,10 +1,9 @@
 /**
  * PindaiMasa — Interactive Mobile Prototype Script
- * Sistem Pengelolaan Dokumen & Event Reminder Masa Berlaku
- * (KTP-el, SIM, STNK)
- * 
+ * Sistem Pengelolaan Masa Berlaku SIM, STNK, dan SPPT PBB-P2
+ *
  * Integrates with Backend REST API (http://localhost:4000/api)
- * with robust local mock fallback and full client-side HIE Levenshtein simulation.
+ * with local mock fallback, Dual-Metric HIE simulation, and KTP lifetime rejection.
  */
 
 const API_BASE_URL = "http://localhost:4000/api";
@@ -19,21 +18,21 @@ let currentAuthModalTab = "login";
 let lastOcrSubmissionMeta = null;
 let currentDocFilter = "ALL";
 let currentReminderFilter = "ALL";
-let currentExtractionMode = "HYBRID"; // "HYBRID" (Levenshtein + Regex) or "BASELINE" (Regex only)
+let currentExtractionMode = "HYBRID";
 
-// Mock Data (matches seed.sql for realistic demonstration across 3 document types: KTP-el, SIM, STNK)
+// Mock Data (selaras dengan seed.sql: SIM, STNK, SPPT PBB-P2)
 const initialMockDocuments = [
   {
     id: 1,
-    document_type: "KTP",
-    document_number: "7471010107770001",
-    document_name: "e-KTP Sandra Zulvikar Syam",
-    holder_name: "SANDRA ZULVIKAR SYAM",
-    issue_date: "2015-08-20",
-    expiry_date: null,
+    document_type: "PBB",
+    document_number: "72.71.010.001.001-0123.0",
+    document_name: "SPPT PBB Rumah Palu 2026",
+    holder_name: "ARIEL ADRIAZUL AHWAN",
+    issue_date: "2026-02-10",
+    expiry_date: getOffsetDateString(21),
     annual_due_date: null,
-    notes: "KTP-el berlaku seumur hidup sesuai ketentuan UU No. 24 Tahun 2013.",
-    status: "ACTIVE"
+    notes: "Letak Objek: JL. MOH. YAMIN NO. 15 PALU | Tahun Pajak: 2026 | Ketetapan: Rp 245.000",
+    status: "EXPIRING"
   },
   {
     id: 2,
@@ -44,19 +43,19 @@ const initialMockDocuments = [
     issue_date: "2023-06-16",
     expiry_date: "2028-06-16",
     annual_due_date: null,
-    notes: "Diperpanjang di Satpas Kendari. Berlaku untuk kendaraan roda dua.",
+    notes: "Diperpanjang di Satpas Palu. Berlaku untuk kendaraan roda dua.",
     status: "ACTIVE"
   },
   {
     id: 3,
     document_type: "STNK",
-    document_number: "DT 1234 AB",
+    document_number: "DN 4589 XY",
     document_name: "STNK Honda Vario 160",
-    holder_name: "SANDRA ZULVIKAR SYAM",
+    holder_name: "ARIEL ADRIAZUL AHWAN",
     issue_date: "2022-11-05",
-    annual_due_date: getOffsetDateString(20), // 20 hari lagi -> Segera berakhir (PKB)
+    annual_due_date: getOffsetDateString(6), // H-6 pajak tahunan PKB
     expiry_date: "2027-11-05",
-    notes: "Pajak tahunan (PKB) jatuh tempo 20 hari lagi. Plat 5 tahunan berlaku hingga 2027.",
+    notes: "Pajak tahunan (PKB) jatuh tempo 6 hari lagi. Plat 5 tahunan berlaku hingga 2027.",
     status: "EXPIRING"
   },
   {
@@ -66,14 +65,13 @@ const initialMockDocuments = [
     document_name: "SIM A Mobil",
     holder_name: "AHMAD FAUZI",
     issue_date: "2019-03-25",
-    expiry_date: getOffsetDateString(-15), // 15 hari lalu -> EXPIRED
+    expiry_date: getOffsetDateString(-15),
     annual_due_date: null,
     notes: "SIM A sudah kedaluwarsa 15 hari lalu. Wajib ujian ulang pembuatan SIM baru.",
     status: "EXPIRED"
   }
 ];
 
-// Helper to get formatted YYYY-MM-DD date relative to today
 function getOffsetDateString(dayOffset) {
   const d = new Date();
   d.setDate(d.getDate() + dayOffset);
@@ -83,7 +81,6 @@ function getOffsetDateString(dayOffset) {
   return `${year}-${month}-${day}`;
 }
 
-// Status calculation logic identical to Backend
 function calculateDocumentStatus(expiryDateStr, annualDueDateStr) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -105,19 +102,13 @@ function calculateDocumentStatus(expiryDateStr, annualDueDateStr) {
     hasValidDate = true;
   }
 
-  if (!hasValidDate) return "ACTIVE"; // KTP seumur hidup
+  if (!hasValidDate) return "ACTIVE";
   if (minDiff < 0) return "EXPIRED";
   if (minDiff <= 30) return "EXPIRING";
   return "ACTIVE";
 }
 
-// Generate reminders based on full lifecycle intervals
 function generateLocalReminders(doc) {
-  if (doc.document_type === "KTP") {
-    // KTP seumur hidup tidak menghasilkan reminder berkala
-    return [];
-  }
-
   const reminders = [];
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -148,26 +139,16 @@ function generateLocalReminders(doc) {
     });
   };
 
-  // 1. Pengingat PKB Tahunan STNK
   if (doc.document_type === "STNK" && doc.annual_due_date) {
-    const pkbIntervals = [30, 14, 7, 6, 5, 4, 3, 2, 1, 0];
-    pkbIntervals.forEach(days => {
+    [30, 14, 7, 6, 5, 4, 3, 2, 1, 0].forEach(days => {
       addRem(doc.annual_due_date, days, "ANNUAL_DUE");
     });
   }
 
-  // 2. Pengingat Kedaluwarsa Utama (SIM & STNK Plat 5 Th)
   if (doc.expiry_date) {
-    const earlyIntervals = [30, 14];
-    earlyIntervals.forEach(days => addRem(doc.expiry_date, days, "BEFORE_EXPIRY"));
-
-    // Hitung mundur harian 7 hari terakhir
-    [7, 6, 5, 4, 3, 2, 1].forEach(days => addRem(doc.expiry_date, days, "BEFORE_EXPIRY"));
-
-    // Hari-H
+    [30, 14, 7, 6, 5, 4, 3, 2, 1].forEach(days => addRem(doc.expiry_date, days, "BEFORE_EXPIRY"));
     addRem(doc.expiry_date, 0, "ON_EXPIRY");
 
-    // Pasca-kedaluwarsa (H+) jika sudah lewat
     const expiry = new Date(`${doc.expiry_date.slice(0, 10)}T00:00:00`);
     if (today > expiry) {
       [-1, -2, -3, -7, -14].forEach(negDays => {
@@ -179,7 +160,6 @@ function generateLocalReminders(doc) {
   return reminders;
 }
 
-// Regenerate all local reminders from current documents
 function rebuildLocalReminders() {
   remindersState = [];
   documentsState.forEach(doc => {
@@ -189,23 +169,19 @@ function rebuildLocalReminders() {
 }
 
 /* ========================================================
-   Levenshtein Distance & HIE String Similarity Engine
+   Dual-Metric Levenshtein & Partial Alignment
    ======================================================== */
 function levenshteinDistance(s1, s2) {
-  const a = (s1 || "").toLowerCase().trim();
-  const b = (s2 || "").toLowerCase().trim();
+  const a = (s1 || "").toUpperCase().trim();
+  const b = (s2 || "").toUpperCase().trim();
 
   if (a === b) return 0;
   if (!a.length) return b.length;
   if (!b.length) return a.length;
 
   const matrix = [];
-  for (let i = 0; i <= b.length; i++) {
-    matrix[i] = [i];
-  }
-  for (let j = 0; j <= a.length; j++) {
-    matrix[0][j] = j;
-  }
+  for (let i = 0; i <= b.length; i++) matrix[i] = [i];
+  for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
 
   for (let i = 1; i <= b.length; i++) {
     for (let j = 1; j <= a.length; j++) {
@@ -213,9 +189,9 @@ function levenshteinDistance(s1, s2) {
         matrix[i][j] = matrix[i - 1][j - 1];
       } else {
         matrix[i][j] = Math.min(
-          matrix[i - 1][j - 1] + 1, // substitution
-          matrix[i][j - 1] + 1,     // insertion
-          matrix[i - 1][j] + 1      // deletion
+          matrix[i - 1][j - 1] + 1,
+          matrix[i][j - 1] + 1,
+          matrix[i - 1][j] + 1
         );
       }
     }
@@ -224,22 +200,21 @@ function levenshteinDistance(s1, s2) {
 }
 
 function calculateStringSimilarity(s1, s2) {
-  const maxLen = Math.max((s1 || "").length, (s2 || "").length);
+  const a = (s1 || "").toUpperCase().trim();
+  const b = (s2 || "").toUpperCase().trim();
+  const maxLen = Math.max(a.length, b.length);
   if (maxLen === 0) return 1.0;
-  const dist = levenshteinDistance(s1, s2);
-  return Math.max(0, 1.0 - dist / maxLen);
-}
+  const globalSim = Math.max(0, 1.0 - levenshteinDistance(a, b) / maxLen);
 
-// Match line or token against target dictionary with threshold
-function findBestLevenshteinMatch(token, candidates, threshold = 0.75) {
-  let best = { target: null, similarity: 0 };
-  for (const candidate of candidates) {
-    const sim = calculateStringSimilarity(token, candidate);
-    if (sim > best.similarity) {
-      best = { target: candidate, similarity: sim };
+  let partialSim = 0;
+  if (a.length >= 4 && a.length <= b.length) {
+    for (let i = 0; i <= b.length - a.length; i++) {
+      const slice = b.slice(i, i + a.length);
+      const sim = 1 - levenshteinDistance(a, slice) / a.length;
+      if (sim > partialSim) partialSim = sim;
     }
   }
-  return best.similarity >= threshold ? best : null;
+  return Math.max(globalSim, partialSim);
 }
 
 /* ========================================================
@@ -257,9 +232,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
 function getAuthHeaders(extra = {}) {
   const headers = { ...extra };
-  if (authToken) {
-    headers["Authorization"] = `Bearer ${authToken}`;
-  }
+  if (authToken) headers["Authorization"] = `Bearer ${authToken}`;
   return headers;
 }
 
@@ -278,8 +251,8 @@ function updateAuthHeaderUI() {
   } else {
     if (labelEl) labelEl.textContent = isBackendConnected ? "Masuk JWT" : "Tamu";
     if (logoutBtn) logoutBtn.classList.add("hidden");
-    if (greetingEl) greetingEl.textContent = "Halo, Sandra Z. 👋";
-    if (avatarEl) avatarEl.textContent = "SZ";
+    if (greetingEl) greetingEl.textContent = "Halo, Ariel Adriazul 👋";
+    if (avatarEl) avatarEl.textContent = "AA";
   }
 }
 
@@ -294,121 +267,24 @@ function closeAuthModal() {
 }
 
 function handleAuthBackdropClick(event) {
-  if (event.target.id === "auth-modal") {
-    closeAuthModal();
-  }
+  if (event.target.id === "auth-modal") closeAuthModal();
 }
 
 function switchAuthModalTab(tab) {
   currentAuthModalTab = tab;
-  const loginTab = document.getElementById("auth-tab-login");
-  const regTab = document.getElementById("auth-tab-register");
-  const nameGroup = document.getElementById("auth-name-group");
-  const submitBtn = document.getElementById("auth-submit-btn");
-  const titleEl = document.getElementById("auth-modal-title");
-
-  if (tab === "register") {
-    regTab?.classList.add("active");
-    loginTab?.classList.remove("active");
-    nameGroup?.classList.remove("hidden");
-    if (submitBtn) submitBtn.textContent = "Daftar Akun & Masuk";
-    if (titleEl) titleEl.textContent = "Daftar Akun PindaiMasa";
-  } else {
-    loginTab?.classList.add("active");
-    regTab?.classList.remove("active");
-    nameGroup?.classList.add("hidden");
-    if (submitBtn) submitBtn.textContent = "Masuk & Sinkronkan Data";
-    if (titleEl) titleEl.textContent = "Masuk Akun PindaiMasa";
-  }
 }
 
-function quickFillLogin(email) {
-  switchAuthModalTab("login");
-  document.getElementById("auth-email").value = email;
-  document.getElementById("auth-password").value = "Password123!";
-}
-
-async function handleAuthSubmit(e) {
-  e.preventDefault();
-  const errorBox = document.getElementById("auth-error-box");
-  errorBox?.classList.add("hidden");
-
-  const email = document.getElementById("auth-email").value.trim();
-  const password = document.getElementById("auth-password").value;
-  const name = document.getElementById("auth-name")?.value.trim();
-
-  if (!isBackendConnected) {
-    if (errorBox) {
-      errorBox.textContent = "Backend API sedang offline. Jalankan server backend untuk login JWT.";
-      errorBox.classList.remove("hidden");
-    }
-    return;
-  }
-
-  try {
-    const endpoint = currentAuthModalTab === "register" ? "/auth/register" : "/auth/login";
-    const body = currentAuthModalTab === "register"
-      ? { name: name || "Pengguna", email, password }
-      : { email, password };
-
-    const res = await fetch(`${API_BASE_URL}${endpoint}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body)
-    });
-    const json = await res.json();
-
-    if (!res.ok || !json.success) {
-      throw new Error(json.message || "Autentikasi gagal.");
-    }
-
-    authToken = json.data.token;
-    currentUser = json.data.user;
-    sessionStorage.setItem("pindaimasa_jwt", authToken);
-    sessionStorage.setItem("pindaimasa_user", JSON.stringify(currentUser));
-
-    updateAuthHeaderUI();
-    closeAuthModal();
-    await loadDocuments();
-    renderAllViews();
-    showToast(`Selamat datang, ${currentUser.name}! Data akun disinkronkan.`);
-  } catch (err) {
-    if (errorBox) {
-      errorBox.textContent = err.message || "Gagal memproses autentikasi.";
-      errorBox.classList.remove("hidden");
-    }
-  }
-}
-
-async function logoutUser() {
-  authToken = "";
-  currentUser = null;
-  sessionStorage.removeItem("pindaimasa_jwt");
-  sessionStorage.removeItem("pindaimasa_user");
-  updateAuthHeaderUI();
-  closeAuthModal();
-  await loadDocuments();
-  renderAllViews();
-  showToast("Anda keluar ke mode mock lokal.");
-}
-
-// Setup event listeners
 function setupEventListeners() {
   const fileInput = document.getElementById("scan-file-input");
-  if (fileInput) {
-    fileInput.addEventListener("change", handleFileInputChange);
-  }
+  if (fileInput) fileInput.addEventListener("change", handleFileInputChange);
 
-  // Drag and drop for dropzone
   const dropzone = document.getElementById("dropzone");
   if (dropzone) {
     dropzone.addEventListener("dragover", (e) => {
       e.preventDefault();
       dropzone.classList.add("dragover");
     });
-    dropzone.addEventListener("dragleave", () => {
-      dropzone.classList.remove("dragover");
-    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
     dropzone.addEventListener("drop", (e) => {
       e.preventDefault();
       dropzone.classList.remove("dragover");
@@ -419,21 +295,17 @@ function setupEventListeners() {
   }
 }
 
-// Live Phone Clock (Dynamic Island Simulation)
 function startLiveClock() {
   const clockEl = document.getElementById("status-clock");
   if (!clockEl) return;
   const update = () => {
     const now = new Date();
-    const h = String(now.getHours()).padStart(2, "0");
-    const m = String(now.getMinutes()).padStart(2, "0");
-    clockEl.textContent = `${h}:${m}`;
+    clockEl.textContent = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   };
   update();
   setInterval(update, 10000);
 }
 
-// Hero Greeting Date
 function setHeroCurrentDate() {
   const heroDate = document.getElementById("hero-current-date");
   if (!heroDate) return;
@@ -441,7 +313,6 @@ function setHeroCurrentDate() {
   heroDate.textContent = new Date().toLocaleDateString("id-ID", options);
 }
 
-// Check Backend Connection
 async function checkBackendConnection() {
   const badge = document.getElementById("api-status");
   if (!badge) return;
@@ -467,7 +338,6 @@ async function checkBackendConnection() {
   updateAuthHeaderUI();
 }
 
-// Load Documents
 async function loadDocuments() {
   if (isBackendConnected && authToken) {
     try {
@@ -497,7 +367,6 @@ async function loadDocuments() {
     }
   }
 
-  // Fallback to mock state
   documentsState = initialMockDocuments.map(doc => ({
     ...doc,
     versions: doc.versions || [],
@@ -507,16 +376,13 @@ async function loadDocuments() {
   updateDocPillCounts();
 }
 
-// Load Reminders from Backend if connected
 async function loadBackendReminders() {
   if (!authToken) {
     rebuildLocalReminders();
     return;
   }
   try {
-    const response = await fetch(`${API_BASE_URL}/reminders`, {
-      headers: getAuthHeaders()
-    });
+    const response = await fetch(`${API_BASE_URL}/reminders`, { headers: getAuthHeaders() });
     const result = await response.json();
     if (result.success && Array.isArray(result.data)) {
       remindersState = result.data;
@@ -528,27 +394,19 @@ async function loadBackendReminders() {
   rebuildLocalReminders();
 }
 
-// Update Filter Pill Counts
 function updateDocPillCounts() {
   const countAll = document.getElementById("count-all");
-  const countKtp = document.getElementById("count-ktp");
   const countSim = document.getElementById("count-sim");
   const countStnk = document.getElementById("count-stnk");
-
+  const countPbb = document.getElementById("count-pbb");
   if (!countAll) return;
 
-  const total = documentsState.length;
-  const ktp = documentsState.filter(d => d.document_type === "KTP").length;
-  const sim = documentsState.filter(d => d.document_type === "SIM").length;
-  const stnk = documentsState.filter(d => d.document_type === "STNK").length;
-
-  countAll.textContent = total;
-  countKtp.textContent = ktp;
-  countSim.textContent = sim;
-  countStnk.textContent = stnk;
+  countAll.textContent = documentsState.length;
+  countSim.textContent = documentsState.filter(d => d.document_type === "SIM").length;
+  countStnk.textContent = documentsState.filter(d => d.document_type === "STNK").length;
+  countPbb.textContent = documentsState.filter(d => d.document_type === "PBB").length;
 }
 
-// Render All Views
 function renderAllViews() {
   renderDashboard();
   renderDocumentList();
@@ -556,7 +414,6 @@ function renderAllViews() {
   updateDocPillCounts();
 }
 
-// Render Dashboard View
 function renderDashboard() {
   const total = documentsState.length;
   const active = documentsState.filter(d => d.status === "ACTIVE").length;
@@ -573,7 +430,6 @@ function renderDashboard() {
   if (statExpiring) statExpiring.textContent = expiring;
   if (statExpired) statExpired.textContent = expired;
 
-  // Urgent Alert Banner
   const urgentBanner = document.getElementById("urgent-alert");
   const urgentText = document.getElementById("urgent-text");
   if (urgentBanner && urgentText) {
@@ -585,7 +441,6 @@ function renderDashboard() {
     }
   }
 
-  // Dashboard Urgent List
   const urgentDocs = documentsState
     .filter(d => d.status === "EXPIRING" || d.status === "EXPIRED")
     .sort((a, b) => (a.expiry_date || a.annual_due_date || "9999").localeCompare(b.expiry_date || b.annual_due_date || "9999"))
@@ -593,58 +448,44 @@ function renderDashboard() {
 
   const urgentContainer = document.getElementById("dashboard-urgent-list");
   if (urgentContainer) {
-    if (urgentDocs.length === 0) {
-      urgentContainer.innerHTML = `<div class="empty-state-card">Semua dokumen dalam masa berlaku aman 👍</div>`;
-    } else {
-      urgentContainer.innerHTML = urgentDocs.map(doc => createDocCardHTML(doc)).join("");
-    }
+    urgentContainer.innerHTML = urgentDocs.length === 0
+      ? `<div class="empty-state-card">Semua dokumen dalam masa berlaku aman 👍</div>`
+      : urgentDocs.map(doc => createDocCardHTML(doc)).join("");
   }
 
-  // Dashboard Upcoming Reminders
-  const upcomingReminders = remindersState
-    .filter(r => r.status === "PENDING")
-    .slice(0, 3);
-
+  const upcomingReminders = remindersState.filter(r => r.status === "PENDING").slice(0, 3);
   const reminderContainer = document.getElementById("dashboard-reminder-list");
   if (reminderContainer) {
-    if (upcomingReminders.length === 0) {
-      reminderContainer.innerHTML = `<div class="empty-state-card">Tidak ada jadwal pengingat pending.</div>`;
-    } else {
-      reminderContainer.innerHTML = upcomingReminders.map(rem => createReminderMiniHTML(rem)).join("");
-    }
+    reminderContainer.innerHTML = upcomingReminders.length === 0
+      ? `<div class="empty-state-card">Tidak ada jadwal pengingat pending.</div>`
+      : upcomingReminders.map(rem => createReminderMiniHTML(rem)).join("");
   }
 }
 
-// Render Document List View
 function renderDocumentList() {
   const container = document.getElementById("document-list-container");
   if (!container) return;
   const searchInput = document.getElementById("search-doc");
   const query = (searchInput?.value || "").toLowerCase().trim();
 
-  // Clear button visibility
   const clearBtn = document.getElementById("search-clear-btn");
   if (clearBtn) {
     if (query.length > 0) clearBtn.classList.remove("hidden");
     else clearBtn.classList.add("hidden");
   }
 
-  let filtered = documentsState.filter(doc => {
-    // Type filter
-    if (currentDocFilter !== "ALL" && doc.document_type !== currentDocFilter) {
-      return false;
-    }
-    // Search query
+  const filtered = documentsState.filter(doc => {
+    if (currentDocFilter !== "ALL" && doc.document_type !== currentDocFilter) return false;
     if (query) {
-      const matchName = (doc.document_name || "").toLowerCase().includes(query);
-      const matchNum = (doc.document_number || "").toLowerCase().includes(query);
-      const matchHolder = (doc.holder_name || "").toLowerCase().includes(query);
-      return matchName || matchNum || matchHolder;
+      return (
+        (doc.document_name || "").toLowerCase().includes(query) ||
+        (doc.document_number || "").toLowerCase().includes(query) ||
+        (doc.holder_name || "").toLowerCase().includes(query)
+      );
     }
     return true;
   });
 
-  // Sort by expiry_date ASC (nulls at end)
   filtered.sort((a, b) => (a.expiry_date || a.annual_due_date || "9999").localeCompare(b.expiry_date || b.annual_due_date || "9999"));
 
   const summaryEl = document.getElementById("doc-filter-summary");
@@ -652,22 +493,17 @@ function renderDocumentList() {
     summaryEl.textContent = `Menampilkan ${filtered.length} dari total ${documentsState.length} dokumen`;
   }
 
-  if (filtered.length === 0) {
-    container.innerHTML = `<div class="empty-state-card">Tidak ada dokumen yang sesuai kriteria pencarian.</div>`;
-    return;
-  }
-
-  container.innerHTML = filtered.map(doc => createDocCardHTML(doc)).join("");
+  container.innerHTML = filtered.length === 0
+    ? `<div class="empty-state-card">Tidak ada dokumen yang sesuai kriteria pencarian.</div>`
+    : filtered.map(doc => createDocCardHTML(doc)).join("");
 }
 
-// Clear Search input
 function clearSearch() {
   const searchInput = document.getElementById("search-doc");
   if (searchInput) searchInput.value = "";
   renderDocumentList();
 }
 
-// Helper for Reminder Type Text
 function getReminderTypeBadgeText(type) {
   switch (type) {
     case "ON_EXPIRY": return "Hari Kedaluwarsa (H-0)";
@@ -678,16 +514,15 @@ function getReminderTypeBadgeText(type) {
   }
 }
 
-// HTML generator for Document Card (Enhanced with type accents and dual cycle for STNK)
 function createDocCardHTML(doc) {
   let typeIcon = "sim";
   let typeText = "SIM";
   let cardClass = "doc-type-sim";
 
-  if (doc.document_type === "KTP") {
-    typeIcon = "ktp";
-    typeText = "KTP";
-    cardClass = "doc-type-ktp";
+  if (doc.document_type === "PBB") {
+    typeIcon = "pbb";
+    typeText = "PBB";
+    cardClass = "doc-type-pbb";
   } else if (doc.document_type === "STNK") {
     typeIcon = "stnk";
     typeText = "STNK";
@@ -705,12 +540,7 @@ function createDocCardHTML(doc) {
   }
 
   let expiryDisplay = "";
-  if (doc.document_type === "KTP") {
-    expiryDisplay = `
-      <span class="badge badge-lifetime">Seumur Hidup</span>
-      <span class="doc-expiry-label" style="margin-top: 2px;">UU No. 24/2013</span>
-    `;
-  } else if (doc.document_type === "STNK") {
+  if (doc.document_type === "STNK") {
     expiryDisplay = `
       <span class="badge ${badgeClass}">${statusText}</span>
       <div class="stnk-dual-progress">
@@ -718,10 +548,16 @@ function createDocCardHTML(doc) {
         <span class="stnk-cycle-line" style="color: #64748b;">Plat: <strong>${doc.expiry_date || "-"}</strong></span>
       </div>
     `;
+  } else if (doc.document_type === "PBB") {
+    expiryDisplay = `
+      <span class="badge ${badgeClass}">${statusText}</span>
+      <span class="doc-expiry-label">Jatuh Tempo PBB:</span>
+      <span class="doc-expiry-date">${doc.expiry_date || "-"}</span>
+    `;
   } else {
     expiryDisplay = `
       <span class="badge ${badgeClass}">${statusText}</span>
-      <span class="doc-expiry-label">Kedaluwarsa:</span>
+      <span class="doc-expiry-label">Kedaluwarsa (5 Thn):</span>
       <span class="doc-expiry-date">${doc.expiry_date || "-"}</span>
     `;
   }
@@ -743,7 +579,6 @@ function createDocCardHTML(doc) {
   `;
 }
 
-// HTML generator for Reminder Mini Item
 function createReminderMiniHTML(rem) {
   const typeLabel = getReminderTypeBadgeText(rem.reminder_type);
   return `
@@ -757,12 +592,11 @@ function createReminderMiniHTML(rem) {
   `;
 }
 
-// Render Reminder List View
 function renderReminderList() {
   const container = document.getElementById("reminder-list-container");
   if (!container) return;
 
-  let filtered = remindersState.filter(r => {
+  const filtered = remindersState.filter(r => {
     if (currentReminderFilter === "PENDING") return r.status === "PENDING";
     if (currentReminderFilter === "SENT") return r.status === "SENT";
     return true;
@@ -775,10 +609,9 @@ function renderReminderList() {
 
   container.innerHTML = filtered.map(r => {
     const isPending = r.status === "PENDING";
-    const statusBadge = isPending 
+    const statusBadge = isPending
       ? `<span class="badge badge-expiring">Akan Datang</span>`
       : `<span class="badge badge-active">Telah Diproses</span>`;
-
     const reminderTypeBadge = getReminderTypeBadgeText(r.reminder_type);
 
     return `
@@ -789,35 +622,25 @@ function renderReminderList() {
           <div class="reminder-meta">Tanggal Pengingat: <strong>${r.reminder_date}</strong></div>
           <span class="reminder-badge-type">${reminderTypeBadge}</span>
         </div>
-        <div>
-          ${statusBadge}
-        </div>
+        <div>${statusBadge}</div>
       </div>
     `;
   }).join("");
 }
 
-// Tab Switching
 function switchTab(tabName, subMode) {
   document.querySelectorAll(".view-section").forEach(sec => sec.classList.remove("active"));
   document.querySelectorAll(".nav-item").forEach(item => item.classList.remove("active"));
 
-  const targetSection = document.getElementById(`view-${tabName}`);
-  if (targetSection) targetSection.classList.add("active");
+  document.getElementById(`view-${tabName}`)?.classList.add("active");
+  document.querySelector(`.nav-item[data-tab="${tabName}"]`)?.classList.add("active");
 
-  const targetNav = document.querySelector(`.nav-item[data-tab="${tabName}"]`);
-  if (targetNav) targetNav.classList.add("active");
-
-  if (tabName === "add" && subMode) {
-    setAddMode(subMode);
-  }
-
+  if (tabName === "add" && subMode) setAddMode(subMode);
   if (tabName === "documents") renderDocumentList();
   if (tabName === "reminders") renderReminderList();
   if (tabName === "dashboard") renderDashboard();
 }
 
-// Add Document Mode (Scan vs Manual)
 function setAddMode(mode) {
   const scanBtn = document.getElementById("mode-scan-btn");
   const manualBtn = document.getElementById("mode-manual-btn");
@@ -837,7 +660,6 @@ function setAddMode(mode) {
   }
 }
 
-// Mode Ekstraksi HIE Toggle: HYBRID vs BASELINE
 function setExtractionMode(mode) {
   currentExtractionMode = mode;
   const btnHybrid = document.getElementById("btn-mode-hybrid");
@@ -848,20 +670,19 @@ function setExtractionMode(mode) {
     btnHybrid?.classList.add("active");
     btnBaseline?.classList.remove("active");
     if (descEl) {
-      descEl.innerHTML = `Mode <strong>Hybrid</strong> memadukan Regex dan Levenshtein Distance (&ge;0.75) untuk menoleransi salah baca OCR pada label dan angka.`;
+      descEl.innerHTML = `Mode <strong>Dual-Metric Hybrid</strong> memadukan Levenshtein, Partial Alignment (&ge;0.75), pemilah 4 peran tanggal, dan Regex.`;
     }
-    showToast("Mode Hybrid (Levenshtein) diaktifkan!");
+    showToast("Mode Dual-Metric Hybrid diaktifkan!");
   } else {
     btnBaseline?.classList.add("active");
     btnHybrid?.classList.remove("active");
     if (descEl) {
-      descEl.innerHTML = `Mode <strong>Baseline</strong> menggunakan Regex kaku (exact pattern). Teks berderau/typo OCR tidak akan terdeteksi.`;
+      descEl.innerHTML = `Mode <strong>Baseline</strong> menggunakan Regex kaku (exact pattern). Label terpotong / derau OCR gagal dikenali.`;
     }
     showToast("Mode Baseline (Regex standar) diaktifkan!");
   }
 }
 
-// Filter Documents by KTP / SIM / STNK / ALL
 function setDocTypeFilter(type) {
   currentDocFilter = type;
   document.querySelectorAll(".filter-pills .pill").forEach(p => {
@@ -871,7 +692,6 @@ function setDocTypeFilter(type) {
   renderDocumentList();
 }
 
-// Filter Reminders by PENDING / SENT / ALL
 function setReminderFilter(status) {
   currentReminderFilter = status;
   document.querySelectorAll(".filter-pills button[data-rfilter]").forEach(b => {
@@ -881,22 +701,32 @@ function setReminderFilter(status) {
   renderReminderList();
 }
 
-// Search handler
 function handleSearch() {
   renderDocumentList();
 }
 
-// Process Image Upload
 function handleFileInputChange(e) {
-  if (e.target.files && e.target.files[0]) {
-    processSelectedImage(e.target.files[0]);
+  if (e.target.files && e.target.files[0]) processSelectedImage(e.target.files[0]);
+}
+
+function showPoliteKtpRejection(msg) {
+  const banner = document.getElementById("ktp-rejection-banner");
+  if (banner) {
+    banner.innerHTML = `<strong>ℹ️ Dokumen Di Luar Cakupan Pengingat:</strong> ${escapeHTML(msg)}`;
+    banner.classList.remove("hidden");
   }
+  document.getElementById("ocr-result-card")?.classList.add("hidden");
+  document.getElementById("selected-file-info")?.classList.add("hidden");
+  const scanInput = document.getElementById("scan-file-input");
+  if (scanInput) scanInput.value = "";
+  showToast("KTP-el (Seumur Hidup) ditolak ramah & foto sementara dihapus.");
 }
 
 async function processSelectedImage(file) {
   const fileNameDisplay = document.getElementById("selected-file-info");
   const loading = document.getElementById("ocr-loading");
   const resultCard = document.getElementById("ocr-result-card");
+  document.getElementById("ktp-rejection-banner")?.classList.add("hidden");
 
   if (fileNameDisplay) {
     fileNameDisplay.textContent = `File terpilih: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
@@ -905,7 +735,6 @@ async function processSelectedImage(file) {
   loading?.classList.remove("hidden");
   resultCard?.classList.add("hidden");
 
-  // Attempt to call Backend OCR API
   if (isBackendConnected && authToken) {
     try {
       const formData = new FormData();
@@ -919,22 +748,29 @@ async function processSelectedImage(file) {
       });
 
       const resJson = await response.json();
+      if (resJson.out_of_scope || resJson.data?.out_of_scope) {
+        loading?.classList.add("hidden");
+        showPoliteKtpRejection(resJson.message || "Dokumen KTP-el berlaku seumur hidup dan berada di luar cakupan pengingat.");
+        return;
+      }
+
       if (resJson.success && resJson.data) {
         loading?.classList.add("hidden");
         const extracted = resJson.data.extractedData || extractSimInformationClient(resJson.data.extractedText);
         const cls = resJson.data.classification;
+        const drCls = resJson.data.date_role_classification;
         lastOcrSubmissionMeta = {
           raw_text: resJson.data.extractedText || "",
           extracted_data: extracted || {},
           extraction_method: `OCR+${currentExtractionMode}_IE`,
-          confidence_score: cls?.confidence_score ?? null
+          date_role_confidence: drCls?.overall_confidence ?? cls?.confidence_score ?? null
         };
         showOcrResultForm(extracted, {
           mode: currentExtractionMode,
-          confidence: cls?.confidence_score ?? 0.95,
-          insight: cls?.needs_manual_selection
-            ? "Keyakinan klasifikasi < 70%. Harap verifikasi tipe dokumen secara manual."
-            : `Terklasifikasi sebagai ${cls?.predicted_type || extracted.documentType} via Sharp + Tesseract.js.`
+          confidence: drCls?.overall_confidence ?? cls?.confidence_score ?? 0.95,
+          insight: cls?.needs_manual_selection || drCls?.needs_manual_selection
+            ? "Keyakinan klasifikasi / peran tanggal < 70%. Harap verifikasi tipe & tanggal secara manual."
+            : `Terklasifikasi sebagai ${cls?.predicted_type || extracted.documentType} via Sharp (border 30px) + Multi-PSM Tesseract.`
         });
         showToast("Gambar berhasil dipindai oleh Tesseract OCR!");
         return;
@@ -944,7 +780,6 @@ async function processSelectedImage(file) {
     }
   }
 
-  // Fallback: Simulasi HIE di browser
   setTimeout(() => {
     loading?.classList.add("hidden");
     const mockHie = {
@@ -952,222 +787,195 @@ async function processSelectedImage(file) {
       licenseClass: "C",
       licenseNumber: "3242-7707-000031",
       fullName: "SANDRA ZULVIKAR SYAM",
-      placeOfBirth: "KENDARI",
+      placeOfBirth: "PALU",
       dateOfBirth: "1977-07-01",
       gender: "Laki-laki",
-      address: "JL LAUTE NO. 92, MANDONGA, KENDARI",
+      address: "JL. SAM RATULANGI NO. 42 PALU",
       occupation: "PEGAWAI NEGERI",
       expiryDate: "2028-06-16",
-      warnings: [
-        "Tanggal masa berlaku dideteksi dengan kecocokan label Levenshtein Similarity 0.88."
-      ]
+      warnings: ["Peran tanggal FIVE_YEAR_EXPIRY dipisahkan dari tanggal lahir."]
     };
     showOcrResultForm(mockHie, {
       mode: currentExtractionMode,
       confidence: 0.978,
-      insight: "Simulasi Client-Side HIE Engine"
+      insight: "Simulasi Client-Side Dual-Metric HIE"
     });
     showToast("Ekstraksi OCR & HIE Selesai!");
-  }, 1000);
+  }, 850);
 }
 
 /* ========================================================
-   Quick Testing Sample Loaders (Normal & Noisy Dual-Mode)
-   Demonstrates Academic Hypothesis of Hybrid Levenshtein vs Baseline
+   Quick Testing Sample Loaders (SIM, STNK, SPPT PBB, KTP Rejection)
    ======================================================== */
-
-// 1. KTP Samples
-function loadSampleKtpNormal() {
-  runSampleExtraction({
-    title: "KTP-el Bersih (Standard Text)",
-    documentType: "KTP",
-    nik: "7471010107770001",
-    fullName: "SANDRA ZULVIKAR SYAM",
-    placeOfBirth: "KENDARI",
-    dateOfBirth: "1977-07-01",
-    gender: "LAKI-LAKI",
-    address: "JL LAUTE NO 92 RT 004 RW 002 MANDONGA KENDARI",
-    issueDate: "2015-08-20",
-    expiryDate: null,
-    warnings: ["KTP Elektronik berlaku Seumur Hidup (UU No. 24/2013). Bebas jadwal perpanjangan."],
-    insight: currentExtractionMode === "HYBRID" 
-      ? "✨ Mode Hybrid: Teks tajam terdeteksi sempurna (Confidence: 99.4%)."
-      : "ℹ️ Mode Baseline: Regex menemukan NIK & Nama dengan pola standar."
-  });
+function loadSampleKtpReject() {
+  const loading = document.getElementById("ocr-loading");
+  loading?.classList.remove("hidden");
+  setTimeout(() => {
+    loading?.classList.add("hidden");
+    showPoliteKtpRejection(
+      "Dokumen KTP-el berlaku seumur hidup dan berada di luar cakupan pengingat masa berlaku rutin PindaiMasa (hanya mendukung SIM, STNK, dan SPPT PBB). Foto sementara telah dihapus otomatis."
+    );
+  }, 450);
 }
 
-function loadSampleKtpNoisy() {
-  if (currentExtractionMode === "BASELINE") {
-    // In Baseline mode, noisy label "N1K" and "N4MA" fail regex
-    runSampleExtraction({
-      title: "KTP-el Berderau (Uji Kegagalan Mode Baseline)",
-      documentType: "KTP",
-      nik: "",
-      fullName: "",
-      placeOfBirth: "KENDARI",
-      dateOfBirth: "1977-07-01",
-      address: "JL LAUTE NO 92 RT 004 RW 002 MANDONGA",
-      issueDate: "2015-08-20",
-      expiryDate: null,
-      warnings: [
-        "⚠️ Mode Baseline Gagal: Regex kaku gagal mengenali label berderau 'N1K' dan 'N4MA'.",
-        "Field NIK dan Nama Pemilik tidak dapat diekstraksi."
-      ],
-      isFailureDemo: true,
-      insight: "⚠️ Kegagalan Baseline: Karakter OCR berderau 'N1K' & 'N4MA' diabaikan regex."
-    });
-  } else {
-    // In Hybrid mode, Levenshtein distance rescues noisy labels!
-    const simNik = calculateStringSimilarity("N1K", "NIK").toFixed(2);
-    const simNama = calculateStringSimilarity("N4MA", "NAMA").toFixed(2);
-    runSampleExtraction({
-      title: "KTP-el Berderau (Toleransi Derau Mode Hybrid)",
-      documentType: "KTP",
-      nik: "7471010107770001",
-      fullName: "SANDRA ZULVIKAR SYAM",
-      placeOfBirth: "KENDARI",
-      dateOfBirth: "1977-07-01",
-      gender: "LAKI-LAKI",
-      address: "JL LAUTE NO 92 RT 004 RW 002 MANDONGA KENDARI",
-      issueDate: "2015-08-20",
-      expiryDate: null,
-      warnings: [
-        `✨ Levenshtein Recovery: Label 'N1K' dipulihkan ke 'NIK' (Similarity: ${simNik}).`,
-        `✨ Levenshtein Recovery: Label 'N4MA' dipulihkan ke 'NAMA' (Similarity: ${simNama}).`,
-        "KTP-el Seumur Hidup sesuai UU No. 24/2013."
-      ],
-      insight: `✨ Sukses Hybrid: Algoritma Levenshtein berhasil memulihkan 2 label typo OCR (Sim ≥ 0.75)!`
-    });
-  }
-}
-
-// 2. SIM Samples
 function loadSampleSimNormal() {
   runSampleExtraction({
-    title: "SIM C Bersih (Standard Text)",
+    title: "SIM C Bersih",
     documentType: "SIM",
     licenseClass: "C",
     licenseNumber: "3242-7707-000031",
     fullName: "SANDRA ZULVIKAR SYAM",
-    placeOfBirth: "KENDARI",
+    placeOfBirth: "PALU",
     dateOfBirth: "1977-07-01",
     gender: "Laki-laki",
-    address: "JL LAUTE NO. 92, MANDONGA, KENDARI",
+    address: "JL. SAM RATULANGI NO. 42 PALU",
     occupation: "PEGAWAI NEGERI",
     issueDate: "2023-06-16",
     expiryDate: "2028-06-16",
     warnings: [],
-    insight: "✨ Berhasil diekstraksi dengan key-value extractor dan validasi format tanggal."
+    insight: "✨ Pemilah peran tanggal memisahkan 01-07-1977 (Non-Kedaluwarsa) dari 16-06-2028 (Lima Tahunan)."
   });
 }
 
 function loadSampleSimNoisy() {
   if (currentExtractionMode === "BASELINE") {
     runSampleExtraction({
-      title: "SIM Berderau (Uji Kegagalan Mode Baseline)",
+      title: "SIM Berderau (Gagal di Mode Baseline)",
       documentType: "SIM",
       licenseClass: "C",
       licenseNumber: "3242-7707-000031",
       fullName: "SANDRA ZULVIKAR SYAM",
-      placeOfBirth: "KENDARI",
+      placeOfBirth: "PALU",
       dateOfBirth: "1977-07-01",
-      gender: "Laki-laki",
-      address: "JL LAUTE NO. 92, MANDONGA",
-      occupation: "PEGAWAI NEGERI",
+      address: "JL. SAM RATULANGI NO. 42",
       issueDate: "2023-06-16",
       expiryDate: "",
-      warnings: [
-        "⚠️ Mode Baseline Gagal: Frasa '8ERLAKU HING6A' gagal dicocokkan oleh Regex exact match.",
-        "Tanggal kedaluwarsa SIM kosong dan memerlukan input manual pengguna."
-      ],
+      warnings: ["⚠️ Mode Baseline Gagal: Label terpotong 'RLAKU HING6A' gagal dicocokkan Regex kaku."],
       isFailureDemo: true,
-      insight: "⚠️ Kegagalan Baseline: Typo '8ERLAKU HING6A' luput dari regex baku."
+      insight: "⚠️ Kegagalan Baseline: Label terpotong & typo 'RLAKU HING6A' terlewat."
     });
   } else {
-    const simBerlaku = calculateStringSimilarity("8ERLAKU HING6A", "BERLAKU HINGGA").toFixed(2);
+    const simDual = calculateStringSimilarity("RLAKU HING6A", "BERLAKU HINGGA").toFixed(2);
     runSampleExtraction({
-      title: "SIM Berderau (Toleransi Derau Mode Hybrid)",
+      title: "SIM Berderau (Pulih via Dual-Metric Hybrid)",
       documentType: "SIM",
       licenseClass: "C",
       licenseNumber: "3242-7707-000031",
       fullName: "SANDRA ZULVIKAR SYAM",
-      placeOfBirth: "KENDARI",
+      placeOfBirth: "PALU",
       dateOfBirth: "1977-07-01",
-      gender: "Laki-laki",
-      address: "JL LAUTE NO. 92, MANDONGA, KENDARI",
-      occupation: "PEGAWAI NEGERI",
+      address: "JL. SAM RATULANGI NO. 42 PALU",
       issueDate: "2023-06-16",
       expiryDate: "2028-06-16",
-      warnings: [
-        `✨ Levenshtein Recovery: Frasa '8ERLAKU HING6A' dicocokkan ke 'BERLAKU HINGGA' (Similarity: ${simBerlaku} ≥ 0.75).`,
-        "Tanggal kedaluwarsa 2028-06-16 berhasil diselamatkan otomatis!"
-      ],
-      insight: `✨ Sukses Hybrid: Frasa derau '8ERLAKU HING6A' berhasil dipulihkan (Sim: ${simBerlaku})!`
+      warnings: [`✨ Dual-Metric Partial Alignment: 'RLAKU HING6A' → 'BERLAKU HINGGA' (Sim: ${simDual} ≥ 0.75).`],
+      insight: `✨ Sukses Dual-Metric Hybrid: Potongan label terpotong berhasil diselamatkan (Sim: ${simDual})!`
     });
   }
 }
 
-// 3. STNK Samples
 function loadSampleStnkNormal() {
   runSampleExtraction({
-    title: "STNK Bersih (Dual Cycle)",
+    title: "STNK Bersih (Siklus Ganda)",
     documentType: "STNK",
-    plateNumber: "DT 1234 AB",
-    registrationNumber: "DT 1234 AB",
-    ownerName: "SANDRA ZULVIKAR SYAM",
+    plateNumber: "DN 4589 XY",
+    ownerName: "ARIEL ADRIAZUL AHWAN",
     brandType: "HONDA / VARIO 160",
     frameNumber: "MH1KF1212PK123456",
     engineNumber: "KF12E1234567",
     issueDate: "2022-11-05",
-    annualDueDate: getOffsetDateString(20),
+    annualDueDate: getOffsetDateString(6),
     expiryDate: "2027-11-05",
-    warnings: ["Terdeteksi siklus ganda: Pajak Tahunan PKB (jatuh tempo 20 hari lagi) dan Plat 5 Tahunan (2027)."],
-    insight: "✨ STNK terdeteksi siklus ganda lengkap: PKB Tahunan & Plat 5 Tahunan."
+    warnings: ["Terdeteksi siklus ganda: PKB Tahunan & Plat TNKB 5 Tahunan."],
+    insight: "✨ Pemilah peran memisahkan STNK_PKB_ANNUAL dan FIVE_YEAR_EXPIRY secara akurat."
   });
 }
 
 function loadSampleStnkNoisy() {
   if (currentExtractionMode === "BASELINE") {
     runSampleExtraction({
-      title: "STNK Berderau (Uji Kegagalan Mode Baseline)",
+      title: "STNK Berderau (Gagal di Mode Baseline)",
       documentType: "STNK",
-      plateNumber: "DT 1234 AB",
-      ownerName: "SANDRA ZULVIKAR SYAM",
+      plateNumber: "DN 4589 XY",
+      ownerName: "ARIEL ADRIAZUL AHWAN",
       brandType: "HONDA / VARIO 160",
       issueDate: "2022-11-05",
       annualDueDate: "",
       expiryDate: "",
-      warnings: [
-        "⚠️ Mode Baseline Gagal: Label 'N0. R4NGK4' dan 'M4SA 8ERL4KU' gagal dicocokkan regex.",
-        "Siklus tanggal PKB dan Plat 5 Tahunan tidak dapat diekstraksi."
-      ],
+      warnings: ["⚠️ Mode Baseline Gagal: Label 'TUH TEMP0 PAJAK' & 'M4SA 8ERL4KU' terlewat oleh Regex."],
       isFailureDemo: true,
-      insight: "⚠️ Kegagalan Baseline: Noise angka pada huruf 'M4SA 8ERL4KU' menggagalkan ekstraksi."
+      insight: "⚠️ Kegagalan Baseline: Label terpotong & angka menggantikan huruf tidak dikenali."
     });
   } else {
-    const simMasa = calculateStringSimilarity("M4SA 8ERL4KU", "MASA BERLAKU").toFixed(2);
+    const simDual = calculateStringSimilarity("TUH TEMP0 PAJAK", "JATUH TEMPO PAJAK").toFixed(2);
     runSampleExtraction({
-      title: "STNK Berderau (Toleransi Derau Mode Hybrid)",
+      title: "STNK Berderau (Pulih via Dual-Metric Hybrid)",
       documentType: "STNK",
-      plateNumber: "DT 1234 AB",
-      ownerName: "SANDRA ZULVIKAR SYAM",
+      plateNumber: "DN 4589 XY",
+      ownerName: "ARIEL ADRIAZUL AHWAN",
       brandType: "HONDA / VARIO 160",
       frameNumber: "MH1KF1212PK123456",
       engineNumber: "KF12E1234567",
       issueDate: "2022-11-05",
-      annualDueDate: getOffsetDateString(20),
+      annualDueDate: getOffsetDateString(6),
       expiryDate: "2027-11-05",
-      warnings: [
-        `✨ Levenshtein Recovery: Label 'M4SA 8ERL4KU' dicocokkan ke 'MASA BERLAKU' (Similarity: ${simMasa} ≥ 0.75).`,
-        "Siklus ganda PKB (20 hari lagi) dan Plat (2027) berhasil dipulihkan."
-      ],
-      insight: `✨ Sukses Hybrid: Label 'M4SA 8ERL4KU' terselamatkan dengan Levenshtein Similarity ${simMasa}!`
+      warnings: [`✨ Dual-Metric Recovery: 'TUH TEMP0 PAJAK' → 'JATUH TEMPO PAJAK' (Sim: ${simDual} ≥ 0.75).`],
+      insight: `✨ Sukses Dual-Metric Hybrid: Siklus ganda PKB & Plat 5Y pulih 100%!`
     });
   }
 }
 
-// Pipeline Animation Helper for Sample Loading
+function loadSamplePbbNormal() {
+  const pbbDue = getOffsetDateString(21);
+  runSampleExtraction({
+    title: "SPPT PBB-P2 Bersih",
+    documentType: "PBB",
+    nop: "72.71.010.001.001-0123.0",
+    taxYear: "2026",
+    taxpayerName: "BUDI SANTOSO",
+    objectAddress: "JL. MOH. YAMIN NO. 15 PALU",
+    taxAmount: "Rp 245.000",
+    issueDate: "2026-02-10",
+    expiryDate: pbbDue,
+    warnings: ["Tanggal penetapan 2026-02-10 diklasifikasikan NON_EXPIRY_DATE agar tidak tertukar jatuh tempo."],
+    insight: "✨ NOP 18 digit & jatuh tempo tahunan PBB terekstraksi sempurna."
+  });
+}
+
+function loadSamplePbbNoisy() {
+  const pbbDue = getOffsetDateString(21);
+  if (currentExtractionMode === "BASELINE") {
+    runSampleExtraction({
+      title: "SPPT PBB Berderau (Gagal di Mode Baseline)",
+      documentType: "PBB",
+      nop: "",
+      taxYear: "",
+      taxpayerName: "",
+      issueDate: "",
+      expiryDate: "",
+      warnings: ["⚠️ Mode Baseline Gagal: NOP '72.71.O1O...' & potongan label 'TUH TEMP0' gagal diekstraksi."],
+      isFailureDemo: true,
+      insight: "⚠️ Kegagalan Baseline: Substitusi O->0 pada NOP 18 digit & label terpotong gagal."
+    });
+  } else {
+    const simDual = calculateStringSimilarity("TUH TEMP0", "TANGGAL JATUH TEMPO").toFixed(2);
+    runSampleExtraction({
+      title: "SPPT PBB Berderau (Pulih via Dual-Metric Hybrid)",
+      documentType: "PBB",
+      nop: "72.71.010.001.001-0123.0",
+      taxYear: "2026",
+      taxpayerName: "BUDI SANTOSO",
+      objectAddress: "JL. MOH. YAMIN NO. 15 PALU",
+      taxAmount: "Rp 245.000",
+      issueDate: "2026-02-10",
+      expiryDate: pbbDue,
+      warnings: [`✨ Dual-Metric + Digit Norm: NOP 18 digit dipulihkan & 'TUH TEMP0' cocok 'JATUH TEMPO' (Sim: ${simDual}).`],
+      insight: `✨ Sukses Dual-Metric Hybrid: SPPT PBB berderau terekstraksi 100%!`
+    });
+  }
+}
+
 function runSampleExtraction(sample) {
+  document.getElementById("ktp-rejection-banner")?.classList.add("hidden");
   const loading = document.getElementById("ocr-loading");
   const resultCard = document.getElementById("ocr-result-card");
   loading?.classList.remove("hidden");
@@ -1177,131 +985,53 @@ function runSampleExtraction(sample) {
     loading?.classList.add("hidden");
     showOcrResultForm(sample, {
       mode: currentExtractionMode,
-      confidence: sample.isFailureDemo ? 0.42 : 0.985,
+      confidence: sample.isFailureDemo ? 0.42 : 0.96,
       insight: sample.insight,
       isFailure: !!sample.isFailureDemo
     });
-    showToast(sample.isFailureDemo ? "Demonstrasi Kegagalan Baseline ditampilkan!" : "Contoh data sampel berhasil diekstraksi!");
-  }, 650);
+    showToast(sample.isFailureDemo ? "Demonstrasi Kegagalan Baseline ditampilkan!" : "Contoh sampel berhasil diekstraksi!");
+  }, 600);
 }
 
-// Client-side implementation of extractSimInformation (mirrors Backend HIE engine)
 function extractSimInformationClient(rawText) {
-  const warnings = [];
-  const lines = rawText
-    .replace(/\r/g, "\n")
-    .split("\n")
-    .map(l => l.trim())
-    .filter(Boolean);
-
-  // License Class
+  const lines = rawText.replace(/\r/g, "\n").split("\n").map(l => l.trim()).filter(Boolean);
   let licenseClass = null;
   const classMatch = rawText.match(/(?:SURAT\s+IZIN\s+MENGEMUDI|DRIVING\s+LICENSE)\s*(?:GOL(?:ONGAN)?.?\s*)?([A-D](?:\s*I{1,2})?)/i);
   if (classMatch) licenseClass = classMatch[1].toUpperCase();
-
-  // License Number
-  let licenseNumber = null;
   const numMatch = rawText.match(/\b\d{4}-\d{4}-\d{6}\b/);
-  if (numMatch) licenseNumber = numMatch[0];
-
-  // Full Name
   const nameLine = lines.find(l => /^\s*1\s*[.)]\s*/.test(l));
   const fullName = nameLine ? nameLine.replace(/^\s*1\s*[.)]\s*/, "").trim() : null;
-
-  // Birth Line
-  const birthLine = lines.find(l => /^\s*2\s*[.)]\s*/.test(l));
-  let placeOfBirth = null;
-  let dateOfBirth = null;
-  if (birthLine) {
-    const val = birthLine.replace(/^\s*2\s*[.)]\s*/, "");
-    const dateMatch = val.match(/\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/);
-    if (dateMatch) {
-      dateOfBirth = normalizeDateClient(dateMatch[0]);
-      if (dateMatch.index !== undefined) {
-        placeOfBirth = val.slice(0, dateMatch.index).trim().replace(/[,;]+$/, "").trim();
-      }
-    }
-  }
-
-  // Expiry Date
-  let expiryDate = null;
-  const expLine = lines.find(l => /berlaku|hingga|expiry|expiration|valid|s\/?d/i.test(l));
-  if (expLine) {
-    const dMatch = expLine.match(/\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/);
-    if (dMatch) expiryDate = normalizeDateClient(dMatch[0]);
-  }
-  if (!expiryDate) {
-    for (let i = lines.length - 1; i >= 0; i--) {
-      const dMatch = lines[i].match(/\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/);
-      if (dMatch) {
-        const candidate = normalizeDateClient(dMatch[0]);
-        if (candidate && candidate !== dateOfBirth) {
-          expiryDate = candidate;
-          warnings.push("Tanggal masa berlaku dideteksi tanpa label eksplisit. Harap pastikan kembali kebenaran tanggal.");
-          break;
-        }
-      }
-    }
-  }
-
-  // Address
-  let address = null;
-  const addrIdx = lines.findIndex(l => /^\s*(?:pt\s*)?4\s*[.)]\s*/i.test(l) || /\b(?:jl|jalan)\b/i.test(l));
-  if (addrIdx !== -1) {
-    const parts = [];
-    for (let i = addrIdx; i < lines.length; i++) {
-      const line = lines[i];
-      if (i > addrIdx && (/^\s*\d+\s*[.)]/.test(line) || /pegawai|swasta|pekerjaan/i.test(line))) break;
-      parts.push(line.replace(/^\s*(?:pt\s*)?4\s*[.)]?\s*/i, "").trim());
-    }
-    address = parts.filter(Boolean).join(", ");
-  }
-
   return {
     documentType: "SIM",
     licenseClass,
-    licenseNumber,
+    licenseNumber: numMatch ? numMatch[0] : null,
     fullName,
-    placeOfBirth,
-    dateOfBirth,
-    gender: /pria/i.test(rawText) ? "Laki-laki" : "Perempuan",
-    address,
-    occupation: "PEGAWAI NEGERI",
-    expiryDate,
-    warnings
+    expiryDate: null,
+    warnings: []
   };
 }
 
-function normalizeDateClient(val) {
-  const m = val.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
-  if (!m) return null;
-  const d = String(m[1]).padStart(2, "0");
-  const mo = String(m[2]).padStart(2, "0");
-  const y = m[3];
-  return `${y}-${mo}-${d}`;
-}
-
-// Display Extracted Info in Confirmation Form
 function showOcrResultForm(data, meta = {}) {
   const resultCard = document.getElementById("ocr-result-card");
   if (!resultCard) return;
   resultCard.classList.remove("hidden");
 
-  // Review Mode Badge & Confidence
   const modeBadge = document.getElementById("review-mode-badge");
   const confPill = document.getElementById("review-confidence-pill");
   const banner = document.getElementById("hie-academic-banner");
 
   if (modeBadge) {
-    modeBadge.textContent = meta.isFailure 
-      ? "Mode Baseline (Regex Gagal)" 
-      : (currentExtractionMode === "HYBRID" ? "Ekstraksi HIE Hybrid (Levenshtein)" : "Ekstraksi Baseline (Regex)");
+    modeBadge.textContent = meta.isFailure
+      ? "Mode Baseline (Regex Gagal)"
+      : currentExtractionMode === "HYBRID"
+      ? "Ekstraksi Dual-Metric Hybrid"
+      : "Ekstraksi Baseline (Regex)";
     modeBadge.className = meta.isFailure ? "badge badge-expired" : "badge badge-active";
   }
 
   if (confPill) {
-    const pct = meta.confidence ? (meta.confidence * 100).toFixed(1) : "98.5";
-    confPill.textContent = `Confidence: ${pct}%`;
+    const pct = meta.confidence ? (meta.confidence * 100).toFixed(1) : "96.0";
+    confPill.textContent = `Peran Tgl Conf: ${pct}%`;
   }
 
   if (banner) {
@@ -1314,7 +1044,6 @@ function showOcrResultForm(data, meta = {}) {
     }
   }
 
-  // Warnings
   const warnContainer = document.getElementById("hie-warnings-container");
   if (warnContainer) {
     if (data.warnings && data.warnings.length > 0) {
@@ -1330,12 +1059,12 @@ function showOcrResultForm(data, meta = {}) {
   if (docTypeInput) docTypeInput.value = docType;
   handleConfTypeChange(docType);
 
-  if (docType === "KTP") {
-    document.getElementById("conf-doc-name").value = data.fullName ? ("KTP-el " + data.fullName) : "KTP-el Sandra Z.";
-    document.getElementById("conf-doc-number").value = data.nik || "";
-    document.getElementById("conf-holder-name").value = data.fullName || "";
+  if (docType === "PBB") {
+    document.getElementById("conf-doc-name").value = `SPPT PBB ${data.taxYear ? `Tahun ${data.taxYear} ` : ""}${data.taxpayerName || ""}`.trim();
+    document.getElementById("conf-doc-number").value = data.nop || "";
+    document.getElementById("conf-holder-name").value = data.taxpayerName || "";
     document.getElementById("conf-issue-date").value = data.issueDate || "";
-    document.getElementById("conf-expiry-date").value = "";
+    document.getElementById("conf-expiry-date").value = data.expiryDate || "";
   } else if (docType === "STNK") {
     const plateNum = data.plateNumber || data.registrationNumber || "";
     document.getElementById("conf-doc-name").value = "STNK " + (plateNum || data.brandType || "Kendaraan");
@@ -1343,9 +1072,7 @@ function showOcrResultForm(data, meta = {}) {
     document.getElementById("conf-holder-name").value = data.ownerName || data.fullName || "";
     document.getElementById("conf-issue-date").value = data.issueDate || "";
     const annualField = document.getElementById("conf-annual-due-date");
-    if (annualField) {
-      annualField.value = data.annualDueDate || "";
-    }
+    if (annualField) annualField.value = data.annualDueDate || "";
     document.getElementById("conf-expiry-date").value = data.expiryDate || "";
   } else {
     document.getElementById("conf-doc-name").value = data.licenseClass ? `SIM ${data.licenseClass} Pribadi` : "SIM Pribadi";
@@ -1358,8 +1085,10 @@ function showOcrResultForm(data, meta = {}) {
   const notesArr = [];
   if (data.placeOfBirth || data.dateOfBirth) notesArr.push(`TTL: ${data.placeOfBirth || ""}, ${data.dateOfBirth || ""}`);
   if (data.address) notesArr.push(`Alamat: ${data.address}`);
-  if (data.occupation) notesArr.push(`Pekerjaan: ${data.occupation}`);
-  if (data.frameNumber || data.chassisNumber) notesArr.push(`No. Rangka: ${data.frameNumber || data.chassisNumber}`);
+  if (data.objectAddress) notesArr.push(`Letak Objek: ${data.objectAddress}`);
+  if (data.taxYear) notesArr.push(`Tahun Pajak: ${data.taxYear}`);
+  if (data.taxAmount) notesArr.push(`Ketetapan: ${data.taxAmount}`);
+  if (data.frameNumber) notesArr.push(`No. Rangka: ${data.frameNumber}`);
   if (data.engineNumber) notesArr.push(`No. Mesin: ${data.engineNumber}`);
   const confNotes = document.getElementById("conf-notes");
   if (confNotes) confNotes.value = notesArr.join("\n");
@@ -1373,9 +1102,9 @@ function resetScanBox() {
   lastOcrSubmissionMeta = null;
   document.getElementById("selected-file-info")?.classList.add("hidden");
   document.getElementById("ocr-result-card")?.classList.add("hidden");
+  document.getElementById("ktp-rejection-banner")?.classList.add("hidden");
 }
 
-// Handle Confirmed OCR Form Submission
 async function handleSaveConfirmedDoc(e) {
   e.preventDefault();
   const docType = document.getElementById("conf-doc-type").value;
@@ -1389,7 +1118,7 @@ async function handleSaveConfirmedDoc(e) {
     holder_name: document.getElementById("conf-holder-name").value.trim() || "Pemilik Dokumen",
     issue_date: document.getElementById("conf-issue-date").value || null,
     annual_due_date: docType === "STNK" ? (annualVal || null) : null,
-    expiry_date: docType === "KTP" ? null : (expiryVal || null),
+    expiry_date: expiryVal,
     notes: document.getElementById("conf-notes").value.trim() || null
   };
 
@@ -1403,7 +1132,7 @@ async function handleSaveConfirmedDoc(e) {
           raw_text: lastOcrSubmissionMeta.raw_text || JSON.stringify(docData),
           extracted_data: lastOcrSubmissionMeta.extracted_data || docData,
           extraction_method: lastOcrSubmissionMeta.extraction_method || `OCR+${currentExtractionMode}_IE`,
-          confidence_score: lastOcrSubmissionMeta.confidence_score
+          date_role_confidence: lastOcrSubmissionMeta.date_role_confidence
         })
       });
       const resJson = await response.json();
@@ -1425,7 +1154,6 @@ async function handleSaveConfirmedDoc(e) {
   switchTab("documents");
 }
 
-// Handle Manual Form Submission
 async function handleManualSubmit(e) {
   e.preventDefault();
   const docType = document.getElementById("man-doc-type").value;
@@ -1439,7 +1167,7 @@ async function handleManualSubmit(e) {
     holder_name: document.getElementById("man-holder-name").value.trim() || null,
     issue_date: document.getElementById("man-issue-date").value || null,
     annual_due_date: docType === "STNK" ? (annualVal || null) : null,
-    expiry_date: docType === "KTP" ? null : (expiryVal || null),
+    expiry_date: expiryVal,
     notes: document.getElementById("man-notes").value.trim() || null
   };
 
@@ -1448,7 +1176,6 @@ async function handleManualSubmit(e) {
   switchTab("documents");
 }
 
-// Save Document (API or Local State)
 async function saveDocument(docData) {
   if (isBackendConnected && authToken) {
     try {
@@ -1469,7 +1196,6 @@ async function saveDocument(docData) {
     }
   }
 
-  // Local state save
   const newId = documentsState.length > 0 ? Math.max(...documentsState.map(d => d.id)) + 1 : 1;
   const newDoc = {
     id: newId,
@@ -1483,16 +1209,13 @@ async function saveDocument(docData) {
   showToast("Dokumen berhasil ditambahkan!");
 }
 
-// Open Document Detail Modal
 async function openDocDetail(id) {
   let doc = documentsState.find(d => d.id === id);
   if (!doc) return;
 
   if (isBackendConnected && authToken) {
     try {
-      const resp = await fetch(`${API_BASE_URL}/documents/${id}`, {
-        headers: getAuthHeaders()
-      });
+      const resp = await fetch(`${API_BASE_URL}/documents/${id}`, { headers: getAuthHeaders() });
       const detailJson = await resp.json();
       if (detailJson.success && detailJson.data) {
         doc = {
@@ -1506,7 +1229,6 @@ async function openDocDetail(id) {
   }
 
   const versions = Array.isArray(doc.versions) ? doc.versions : [];
-
   const modal = document.getElementById("doc-modal");
   const modalTitle = document.getElementById("modal-title");
   const modalBody = document.getElementById("modal-body");
@@ -1526,14 +1248,7 @@ async function openDocDetail(id) {
   const relatedReminders = remindersState.filter(r => r.document_id === doc.id);
 
   let expiryRowHtml = "";
-  if (doc.document_type === "KTP") {
-    expiryRowHtml = `
-      <div class="detail-row">
-        <span class="detail-label">Masa Berlaku</span>
-        <span class="detail-val" style="color: #4338ca; font-weight: 800;">Seumur Hidup</span>
-      </div>
-    `;
-  } else if (doc.document_type === "STNK") {
+  if (doc.document_type === "STNK") {
     expiryRowHtml = `
       <div class="detail-row">
         <span class="detail-label">Pajak Tahunan (PKB)</span>
@@ -1544,10 +1259,17 @@ async function openDocDetail(id) {
         <span class="detail-val">${doc.expiry_date || "-"}</span>
       </div>
     `;
+  } else if (doc.document_type === "PBB") {
+    expiryRowHtml = `
+      <div class="detail-row">
+        <span class="detail-label">Jatuh Tempo SPPT PBB (1 Thn)</span>
+        <span class="detail-val" style="font-weight: 700; color: #0f766e;">${doc.expiry_date || "-"}</span>
+      </div>
+    `;
   } else {
     expiryRowHtml = `
       <div class="detail-row">
-        <span class="detail-label">Tanggal Kedaluwarsa</span>
+        <span class="detail-label">Tanggal Kedaluwarsa (5 Thn)</span>
         <span class="detail-val">${doc.expiry_date || "-"}</span>
       </div>
     `;
@@ -1557,18 +1279,18 @@ async function openDocDetail(id) {
     modalBody.innerHTML = `
       <div class="detail-row">
         <span class="detail-label">Jenis Dokumen</span>
-        <span class="detail-val">${doc.document_type}</span>
+        <span class="detail-val">${doc.document_type === "PBB" ? "SPPT PBB-P2" : doc.document_type}</span>
       </div>
       <div class="detail-row">
         <span class="detail-label">Nomor Dokumen</span>
         <span class="detail-val font-mono">${escapeHTML(doc.document_number || "-")}</span>
       </div>
       <div class="detail-row">
-        <span class="detail-label">Nama Pemegang</span>
+        <span class="detail-label">${doc.document_type === "PBB" ? "Nama Wajib Pajak" : "Nama Pemegang"}</span>
         <span class="detail-val">${escapeHTML(doc.holder_name || "-")}</span>
       </div>
       <div class="detail-row">
-        <span class="detail-label">Tanggal Terbit</span>
+        <span class="detail-label">${doc.document_type === "PBB" ? "Tanggal Penetapan" : "Tanggal Terbit"}</span>
         <span class="detail-val">${doc.issue_date || "-"}</span>
       </div>
       ${expiryRowHtml}
@@ -1581,7 +1303,6 @@ async function openDocDetail(id) {
         <span style="font-size: 0.8rem; color: #475569;">${escapeHTML(doc.notes || "Tidak ada catatan.")}</span>
       </div>
 
-      <!-- Riwayat Audit Trail Versi -->
       <div class="version-history-box">
         <div class="version-history-title">Riwayat Pembaruan (Audit Trail):</div>
         ${versions.length === 0 ? '<div style="font-size: 0.74rem; color: #94a3b8;">Belum ada riwayat perubahan nomor atau masa berlaku.</div>' : ''}
@@ -1593,10 +1314,9 @@ async function openDocDetail(id) {
         `).join("")}
       </div>
 
-      <!-- Jadwal Pengingat Terkait -->
       <div class="version-history-box">
-        <div class="version-history-title">Jadwal Event Reminder Terkait (${doc.document_type === 'KTP' ? 0 : relatedReminders.length}):</div>
-        ${relatedReminders.length === 0 ? '<div style="font-size: 0.74rem; color: #94a3b8;">' + (doc.document_type === 'KTP' ? 'KTP Seumur Hidup (tidak memerlukan pengingat).' : 'Belum ada jadwal pengingat.') + '</div>' : ''}
+        <div class="version-history-title">Jadwal Event Reminder Terkait (${relatedReminders.length}):</div>
+        ${relatedReminders.length === 0 ? '<div style="font-size: 0.74rem; color: #94a3b8;">Belum ada jadwal pengingat.</div>' : ''}
         ${relatedReminders.slice(0, 8).map(r => `
           <div style="display: flex; justify-content: space-between; font-size: 0.74rem; padding: 3px 0; border-bottom: 1px dashed #e2e8f0;">
             <span>${r.reminder_date} (${getReminderTypeBadgeText(r.reminder_type)})</span>
@@ -1620,33 +1340,28 @@ function closeModal() {
 }
 
 function handleBackdropClick(event) {
-  if (event.target.id === "doc-modal") {
-    closeModal();
-  }
+  if (event.target.id === "doc-modal") closeModal();
 }
 
-// Edit Expiry Date (simulates renewal)
 async function editExpiryDatePrompt(id) {
   const doc = documentsState.find(d => d.id === id);
   if (!doc) return;
 
-  const currentVal = doc.document_type === "STNK" ? (doc.annual_due_date || doc.expiry_date) : (doc.expiry_date || "2030-01-01");
-  const promptLabel = doc.document_type === "STNK" ? "Masukkan Tanggal Pajak Tahunan PKB Baru (YYYY-MM-DD):" : "Masukkan Tanggal Kedaluwarsa Baru (YYYY-MM-DD):";
+  const currentVal = doc.document_type === "STNK" ? (doc.annual_due_date || doc.expiry_date) : doc.expiry_date;
+  const promptLabel = doc.document_type === "STNK"
+    ? "Masukkan Tanggal Pajak Tahunan PKB Baru (YYYY-MM-DD):"
+    : "Masukkan Tanggal Jatuh Tempo / Kedaluwarsa Baru (YYYY-MM-DD):";
   const newDate = prompt(promptLabel, currentVal);
   if (!newDate || newDate === currentVal) return;
 
-  // Validate format
   if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
     alert("Format tanggal harus YYYY-MM-DD");
     return;
   }
 
   const updatedPayload = { ...doc };
-  if (doc.document_type === "STNK") {
-    updatedPayload.annual_due_date = newDate;
-  } else {
-    updatedPayload.expiry_date = newDate;
-  }
+  if (doc.document_type === "STNK") updatedPayload.annual_due_date = newDate;
+  else updatedPayload.expiry_date = newDate;
 
   if (isBackendConnected && authToken) {
     try {
@@ -1668,7 +1383,6 @@ async function editExpiryDatePrompt(id) {
     }
   }
 
-  // Local update + Audit Trail
   const prevExp = doc.document_type === "STNK" ? doc.annual_due_date : doc.expiry_date;
   doc.versions = doc.versions || [];
   doc.versions.unshift({
@@ -1679,11 +1393,9 @@ async function editExpiryDatePrompt(id) {
     change_notes: `Diperbarui dari ${prevExp || "-"} menjadi ${newDate}`
   });
 
-  if (doc.document_type === "STNK") {
-    doc.annual_due_date = newDate;
-  } else {
-    doc.expiry_date = newDate;
-  }
+  if (doc.document_type === "STNK") doc.annual_due_date = newDate;
+  else doc.expiry_date = newDate;
+
   doc.status = calculateDocumentStatus(doc.expiry_date, doc.annual_due_date);
   rebuildLocalReminders();
   closeModal();
@@ -1691,7 +1403,6 @@ async function editExpiryDatePrompt(id) {
   showToast("Masa berlaku diperbarui dan jadwal disinkronkan!");
 }
 
-// Delete Document
 async function deleteDocConfirm(id) {
   if (!confirm("Apakah Anda yakin ingin menghapus dokumen ini?")) return;
 
@@ -1714,7 +1425,6 @@ async function deleteDocConfirm(id) {
     }
   }
 
-  // Local delete
   documentsState = documentsState.filter(d => d.id !== id);
   remindersState = remindersState.filter(r => r.document_id !== id);
   closeModal();
@@ -1722,7 +1432,6 @@ async function deleteDocConfirm(id) {
   showToast("Dokumen berhasil dihapus!");
 }
 
-// Type change in OCR confirmation form
 function handleConfTypeChange(val) {
   const annualGroup = document.getElementById("conf-annual-due-group");
   const expiryLabel = document.getElementById("conf-expiry-label");
@@ -1732,21 +1441,19 @@ function handleConfTypeChange(val) {
 
   if (val === "STNK") {
     annualGroup.style.display = "block";
-    expiryLabel.textContent = "Tanggal Plat (5 Tahunan)";
+    expiryLabel.textContent = "Tanggal Plat (5 Tahunan) *";
     expiryInput.required = true;
-  } else if (val === "KTP") {
+  } else if (val === "PBB") {
     annualGroup.style.display = "none";
-    expiryLabel.textContent = "Tanggal Kedaluwarsa (Seumur Hidup)";
-    expiryInput.required = false;
-    expiryInput.value = "";
+    expiryLabel.textContent = "Tanggal Jatuh Tempo SPPT PBB *";
+    expiryInput.required = true;
   } else {
     annualGroup.style.display = "none";
-    expiryLabel.textContent = "Tanggal Kedaluwarsa *";
+    expiryLabel.textContent = "Tanggal Kedaluwarsa SIM *";
     expiryInput.required = true;
   }
 }
 
-// Type change in manual form
 function handleTypeChange(val) {
   const annualGroup = document.getElementById("man-annual-due-group");
   const expiryLabel = document.getElementById("man-expiry-label");
@@ -1755,49 +1462,41 @@ function handleTypeChange(val) {
 
   if (val === "STNK") {
     if (annualGroup) annualGroup.style.display = "block";
-    if (expiryLabel) expiryLabel.textContent = "Tanggal Plat (5 Tahunan)";
+    if (expiryLabel) expiryLabel.textContent = "Tanggal Plat (5 Tahunan) *";
     if (expiryInput) expiryInput.required = true;
-    if (nameInput && (!nameInput.value || nameInput.value.includes("SIM") || nameInput.value.includes("KTP"))) {
+    if (nameInput && (!nameInput.value || nameInput.value.includes("SIM") || nameInput.value.includes("PBB"))) {
       nameInput.value = "STNK Motor / Mobil Pribadi";
     }
-  } else if (val === "KTP") {
+  } else if (val === "PBB") {
     if (annualGroup) annualGroup.style.display = "none";
-    if (expiryLabel) expiryLabel.textContent = "Tanggal Kedaluwarsa (Seumur Hidup)";
-    if (expiryInput) {
-      expiryInput.required = false;
-      expiryInput.value = "";
-    }
+    if (expiryLabel) expiryLabel.textContent = "Tanggal Jatuh Tempo PBB *";
+    if (expiryInput) expiryInput.required = true;
     if (nameInput && (!nameInput.value || nameInput.value.includes("SIM") || nameInput.value.includes("STNK"))) {
-      nameInput.value = "KTP Elektronik Pribadi";
+      nameInput.value = "SPPT PBB Rumah Pribadi";
     }
   } else {
     if (annualGroup) annualGroup.style.display = "none";
-    if (expiryLabel) expiryLabel.textContent = "Tanggal Kedaluwarsa *";
+    if (expiryLabel) expiryLabel.textContent = "Tanggal Kedaluwarsa SIM *";
     if (expiryInput) expiryInput.required = true;
-    if (nameInput && (!nameInput.value || nameInput.value.includes("STNK") || nameInput.value.includes("KTP"))) {
+    if (nameInput && (!nameInput.value || nameInput.value.includes("STNK") || nameInput.value.includes("PBB"))) {
       nameInput.value = "SIM C Motor Pribadi";
     }
   }
 }
 
-// Accordion Toggle for Official Guides
 function toggleAccordion(cardElement) {
   if (!cardElement) return;
   cardElement.classList.toggle("open");
 }
 
-// Toast Notification
 function showToast(msg) {
   const toast = document.getElementById("toast");
   if (!toast) return;
   toast.textContent = msg;
   toast.classList.remove("hidden");
-  setTimeout(() => {
-    toast.classList.add("hidden");
-  }, 3200);
+  setTimeout(() => toast.classList.add("hidden"), 3200);
 }
 
-// Simple HTML escaping helper
 function escapeHTML(str) {
   if (!str) return "";
   return String(str)

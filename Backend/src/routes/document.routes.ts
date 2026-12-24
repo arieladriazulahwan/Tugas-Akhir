@@ -11,7 +11,7 @@ const router = Router();
 // Seluruh rute dokumen diproteksi oleh middleware autentikasi token JWT
 router.use(authenticateToken);
 
-const documentTypes = ["SIM", "KTP", "STNK"] as const;
+const documentTypes = ["SIM", "STNK", "PBB"] as const;
 
 const optionalDateSchema = z.preprocess(
   (val) => (val === "" ? null : val),
@@ -24,7 +24,9 @@ const documentFieldsSchema = z.object({
   document_name: z.string().trim().min(1).max(150),
   holder_name: z.string().trim().max(150).nullable().optional(),
   issue_date: optionalDateSchema,
-  expiry_date: optionalDateSchema,
+  expiry_date: z.string().date({
+    message: "Tanggal jatuh tempo / masa berlaku wajib berformat YYYY-MM-DD.",
+  }),
   annual_due_date: optionalDateSchema,
   notes: z.string().max(5000).nullable().optional(),
 });
@@ -33,27 +35,11 @@ function validateDocumentRules(
   data: z.infer<typeof documentFieldsSchema>,
   ctx: z.RefinementCtx
 ) {
-  if (data.document_type === "KTP" && data.expiry_date) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["expiry_date"],
-      message: "KTP-el tidak memerlukan tanggal kedaluwarsa rutin.",
-    });
-  }
-
-  if (data.document_type !== "KTP" && !data.expiry_date) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["expiry_date"],
-      message: "Tanggal kedaluwarsa wajib diisi untuk jenis dokumen ini.",
-    });
-  }
-
   if (data.document_type !== "STNK" && data.annual_due_date) {
     ctx.addIssue({
       code: "custom",
       path: ["annual_due_date"],
-      message: "Tanggal kewajiban tahunan hanya digunakan untuk STNK.",
+      message: "Tanggal kewajiban tahunan PKB hanya digunakan untuk dokumen STNK.",
     });
   }
 
@@ -65,7 +51,7 @@ function validateDocumentRules(
     ctx.addIssue({
       code: "custom",
       path: ["issue_date"],
-      message: "Tanggal terbit tidak boleh setelah tanggal kedaluwarsa.",
+      message: "Tanggal terbit tidak boleh setelah tanggal jatuh tempo / kedaluwarsa.",
     });
   }
 }
@@ -78,6 +64,7 @@ const confirmOcrSchema = documentFieldsSchema
     raw_text: z.string().min(1),
     extracted_data: z.record(z.string(), z.unknown()),
     extraction_method: z.string().trim().max(100).optional(),
+    date_role_confidence: z.number().min(0).max(1).nullable().optional(),
     confidence_score: z.number().min(0).max(1).nullable().optional(),
   })
   .superRefine(validateDocumentRules);
@@ -90,7 +77,7 @@ type DocumentRow = RowDataPacket & {
   document_name: string;
   holder_name: string | null;
   issue_date: string | null;
-  expiry_date: string | null;
+  expiry_date: string;
   annual_due_date: string | null;
   notes: string | null;
   status: "ACTIVE" | "EXPIRING" | "EXPIRED";
@@ -120,7 +107,6 @@ function calculateStatus(
     hasDate = true;
   }
 
-  // KTP tidak memiliki kedaluwarsa rutin (Seumur Hidup).
   if (!hasDate) return "ACTIVE";
 
   if (minDifference < 0) return "EXPIRED";
@@ -164,8 +150,7 @@ router.get("/", async (req: AuthenticatedRequest, res: Response) => {
       FROM documents
       WHERE user_id = ?
       ORDER BY
-        expiry_date IS NULL ASC,
-        expiry_date ASC`,
+        LEAST(COALESCE(expiry_date, '9999-12-31'), COALESCE(annual_due_date, '9999-12-31')) ASC`,
       [userId]
     );
 
@@ -194,8 +179,10 @@ router.post("/confirm-ocr", async (req: AuthenticatedRequest, res: Response) => 
   }
 
   const data = validation.data;
-  const expiryDate = data.expiry_date ?? null;
+  const expiryDate = data.expiry_date;
   const annualDueDate = data.annual_due_date ?? null;
+  const dateRoleConfidence =
+    data.date_role_confidence ?? data.confidence_score ?? null;
   const computedStatus = calculateStatus(expiryDate, annualDueDate);
   const connection = await pool.getConnection();
 
@@ -237,7 +224,7 @@ router.post("/confirm-ocr", async (req: AuthenticatedRequest, res: Response) => 
         raw_text,
         extracted_data,
         extraction_method,
-        confidence_score,
+        date_role_confidence,
         is_confirmed
       ) VALUES (?, ?, ?, ?, ?, ?)`,
       [
@@ -245,7 +232,7 @@ router.post("/confirm-ocr", async (req: AuthenticatedRequest, res: Response) => 
         redactSensitiveRawText(data.raw_text),
         JSON.stringify(data.extracted_data),
         data.extraction_method ?? "OCR+HYBRID_IE",
-        data.confidence_score ?? null,
+        dateRoleConfidence,
         1,
       ]
     );
@@ -374,7 +361,7 @@ router.post("/", async (req: AuthenticatedRequest, res: Response) => {
   }
 
   const data = validation.data;
-  const expiryDate = data.expiry_date ?? null;
+  const expiryDate = data.expiry_date;
   const annualDueDate = data.annual_due_date ?? null;
   const computedStatus = calculateStatus(expiryDate, annualDueDate);
 
@@ -475,7 +462,7 @@ router.put("/:id", async (req: AuthenticatedRequest, res: Response) => {
   }
 
   const data = validation.data;
-  const expiryDate = data.expiry_date ?? null;
+  const expiryDate = data.expiry_date;
   const annualDueDate = data.annual_due_date ?? null;
   const connection = await pool.getConnection();
 
@@ -547,21 +534,17 @@ router.put("/:id", async (req: AuthenticatedRequest, res: Response) => {
 
       if (expiryChanged) {
         changeNotes.push(
-          `Tanggal kedaluwarsa berubah dari ${
+          `Tanggal jatuh tempo berubah dari ${
             oldExpiryDate ?? "tidak ada"
-          } menjadi ${
-            expiryDate ?? "tidak ada"
-          }.`
+          } menjadi ${expiryDate}.`
         );
       }
 
       if (annualDueDateChanged) {
         changeNotes.push(
-          `Tanggal kewajiban tahunan berubah dari ${
+          `Tanggal kewajiban tahunan PKB berubah dari ${
             oldAnnualDueDate ?? "tidak ada"
-          } menjadi ${
-            annualDueDate ?? "tidak ada"
-          }.`
+          } menjadi ${annualDueDate ?? "tidak ada"}.`
         );
       }
 

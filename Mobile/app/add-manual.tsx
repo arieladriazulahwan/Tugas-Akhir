@@ -19,7 +19,6 @@ const CATEGORIES: {
   desc: string;
   icon: keyof typeof Ionicons.glyphMap;
 }[] = [
-  { id: "KTP", title: "KTP-el", desc: "Seumur hidup", icon: "person-outline" },
   { id: "SIM", title: "SIM", desc: "Masa berlaku 5 tahun", icon: "car-outline" },
   {
     id: "STNK",
@@ -27,6 +26,7 @@ const CATEGORIES: {
     desc: "PKB 1 thn & Plat 5 thn",
     icon: "document-text-outline",
   },
+  { id: "PBB", title: "SPPT PBB", desc: "Jatuh tempo 1 tahunan", icon: "home-outline" },
 ];
 
 export default function AddManualScreen() {
@@ -49,23 +49,19 @@ export default function AddManualScreen() {
     setError("");
     if (
       !docName ||
-      docName === "KTP Elektronik Pribadi" ||
       docName === "SIM C Motor Pribadi" ||
-      docName === "STNK Kendaraan Pribadi"
+      docName === "STNK Kendaraan Pribadi" ||
+      docName === "SPPT PBB Rumah Pribadi"
     ) {
       setDocName(
-        next === "KTP"
-          ? "KTP Elektronik Pribadi"
+        next === "PBB"
+          ? "SPPT PBB Rumah Pribadi"
           : next === "SIM"
           ? "SIM C Motor Pribadi"
           : "STNK Kendaraan Pribadi"
       );
     }
-    if (next === "KTP") {
-      setExpiryDate("");
-      setAnnualDueDate("");
-    }
-    if (next === "SIM") {
+    if (next !== "STNK") {
       setAnnualDueDate("");
     }
   };
@@ -80,17 +76,21 @@ export default function AddManualScreen() {
       setError("Format tanggal terbit harus YYYY-MM-DD (contoh: 2023-06-16).");
       return;
     }
-    if (category !== "KTP") {
-      if (!expiryDate.trim() || !isValidIsoDate(expiryDate.trim())) {
-        setError(
-          category === "STNK"
-            ? "Tanggal masa berlaku Plat 5 Tahunan wajib diisi (format YYYY-MM-DD)."
-            : "Tanggal kedaluwarsa SIM wajib diisi (format YYYY-MM-DD)."
-        );
-        return;
-      }
+    if (!expiryDate.trim() || !isValidIsoDate(expiryDate.trim())) {
+      setError(
+        category === "STNK"
+          ? "Tanggal masa berlaku Plat 5 Tahunan wajib diisi (format YYYY-MM-DD)."
+          : category === "PBB"
+          ? "Tanggal jatuh tempo SPPT PBB wajib diisi (format YYYY-MM-DD)."
+          : "Tanggal kedaluwarsa SIM wajib diisi (format YYYY-MM-DD)."
+      );
+      return;
     }
-    if (category === "STNK" && annualDueDate.trim() && !isValidIsoDate(annualDueDate.trim())) {
+    if (
+      category === "STNK" &&
+      annualDueDate.trim() &&
+      !isValidIsoDate(annualDueDate.trim())
+    ) {
       setError("Format tanggal pajak tahunan PKB harus YYYY-MM-DD.");
       return;
     }
@@ -99,7 +99,7 @@ export default function AddManualScreen() {
       expiryDate.trim() &&
       issueDate.trim() > expiryDate.trim()
     ) {
-      setError("Tanggal terbit tidak boleh setelah tanggal kedaluwarsa.");
+      setError("Tanggal terbit tidak boleh setelah tanggal jatuh tempo / kedaluwarsa.");
       return;
     }
 
@@ -111,7 +111,7 @@ export default function AddManualScreen() {
         document_number: docNumber.trim() || null,
         holder_name: holderName.trim() || null,
         issue_date: issueDate.trim() || null,
-        expiry_date: category === "KTP" ? null : expiryDate.trim(),
+        expiry_date: expiryDate.trim(),
         annual_due_date:
           category === "STNK" ? annualDueDate.trim() || null : null,
         notes: notes.trim() || null,
@@ -135,7 +135,7 @@ export default function AddManualScreen() {
     <ScreenContainer contentStyle={styles.container}>
       <AppHeader
         title="Input Manual Dokumen"
-        subtitle="Catat KTP-el, SIM, atau STNK tanpa pemindaian kamera."
+        subtitle="Catat SIM, STNK, atau SPPT PBB-P2 tanpa pemindaian kamera."
       />
 
       <Text style={styles.sectionTitle}>1. Pilih Jenis Dokumen Resmi</Text>
@@ -166,8 +166,8 @@ export default function AddManualScreen() {
 
         <FormField
           label={
-            category === "KTP"
-              ? "NIK (16 Digit)"
+            category === "PBB"
+              ? "NOP PBB (18 Digit)"
               : category === "SIM"
               ? "Nomor SIM (14 Digit)"
               : "Nomor Polisi / Registrasi STNK"
@@ -175,17 +175,21 @@ export default function AddManualScreen() {
           value={docNumber}
           onChangeText={setDocNumber}
           placeholder={
-            category === "KTP"
-              ? "7471010107770001"
+            category === "PBB"
+              ? "72.71.010.001.001-0123.0"
               : category === "SIM"
               ? "3242-7707-000031"
-              : "DT 4589 XY"
+              : "DN 4589 XY"
           }
           autoCapitalize="characters"
         />
 
         <FormField
-          label="Nama Pemegang / Pemilik"
+          label={
+            category === "PBB"
+              ? "Nama Wajib Pajak"
+              : "Nama Pemegang / Pemilik"
+          }
           value={holderName}
           onChangeText={setHolderName}
           placeholder="Nama sesuai dokumen"
@@ -193,56 +197,46 @@ export default function AddManualScreen() {
         />
 
         <FormField
-          label="Tanggal Terbit (Opsional)"
+          label={
+            category === "PBB"
+              ? "Tanggal Penetapan SPPT (Opsional)"
+              : "Tanggal Terbit (Opsional)"
+          }
           value={issueDate}
           onChangeText={setIssueDate}
-          placeholder="YYYY-MM-DD (misal 2023-06-16)"
+          placeholder="YYYY-MM-DD (misal 2026-02-10)"
           autoCapitalize="none"
         />
 
-        {category === "KTP" ? (
-          <View style={styles.ktpNotice}>
-            <Ionicons
-              name="shield-checkmark-outline"
-              size={18}
-              color={Colors.primaryDark}
-            />
-            <Text style={styles.ktpNoticeText}>
-              KTP-el berlaku Seumur Hidup (UU No. 24/2013). Tanggal kedaluwarsa
-              otomatis dikosongkan & tidak membuat jadwal pengingat.
-            </Text>
-          </View>
-        ) : (
-          <>
-            {category === "STNK" ? (
-              <FormField
-                label="Tanggal Pajak Tahunan (PKB 1 Thn)"
-                value={annualDueDate}
-                onChangeText={setAnnualDueDate}
-                placeholder="YYYY-MM-DD (misal 2027-08-20)"
-                autoCapitalize="none"
-              />
-            ) : null}
+        {category === "STNK" ? (
+          <FormField
+            label="Tanggal Pajak Tahunan (PKB 1 Thn)"
+            value={annualDueDate}
+            onChangeText={setAnnualDueDate}
+            placeholder="YYYY-MM-DD (misal 2027-08-20)"
+            autoCapitalize="none"
+          />
+        ) : null}
 
-            <FormField
-              label={
-                category === "STNK"
-                  ? "Tanggal Masa Berlaku Plat (5 Tahunan) *"
-                  : "Tanggal Kedaluwarsa SIM *"
-              }
-              value={expiryDate}
-              onChangeText={setExpiryDate}
-              placeholder="YYYY-MM-DD (misal 2028-06-16)"
-              autoCapitalize="none"
-            />
-          </>
-        )}
+        <FormField
+          label={
+            category === "STNK"
+              ? "Tanggal Masa Berlaku Plat (5 Tahunan) *"
+              : category === "PBB"
+              ? "Tanggal Jatuh Tempo SPPT PBB (1 Thn) *"
+              : "Tanggal Kedaluwarsa SIM (5 Thn) *"
+          }
+          value={expiryDate}
+          onChangeText={setExpiryDate}
+          placeholder="YYYY-MM-DD (misal 2026-09-30)"
+          autoCapitalize="none"
+        />
 
         <FormField
           label="Catatan Tambahan"
           value={notes}
           onChangeText={setNotes}
-          placeholder="Contoh: Lokasi Satpas / Samsat atau informasi kendaraan"
+          placeholder="Contoh: Lokasi Samsat/Satpas, letak objek pajak PBB, atau ketetapan rupiah"
           multiline
         />
 
@@ -300,21 +294,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
     backgroundColor: Colors.surface,
-  },
-  ktpNotice: {
-    flexDirection: "row",
-    gap: 8,
-    alignItems: "flex-start",
-    padding: 12,
-    marginTop: 14,
-    borderRadius: 12,
-    backgroundColor: Colors.primaryLight,
-  },
-  ktpNoticeText: {
-    flex: 1,
-    color: Colors.primaryDark,
-    fontSize: 12,
-    lineHeight: 17,
   },
   error: {
     marginTop: 12,

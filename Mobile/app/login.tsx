@@ -78,8 +78,8 @@ export default function LoginScreen() {
         </View>
         <Text style={styles.brand}>PindaiMasa</Text>
         <Text style={styles.tagline}>
-          Kelola KTP-el, SIM, dan STNK cerdas dengan OCR, Hybrid Information
-          Extraction & Event Reminder
+          Kelola masa berlaku SIM, STNK, dan SPPT PBB dengan OCR, Dual-Metric
+          Hybrid Information Extraction & Event Reminder ≤ 1 Tahun
         </Text>
       </View>
 

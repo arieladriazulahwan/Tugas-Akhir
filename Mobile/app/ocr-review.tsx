@@ -30,8 +30,8 @@ function buildInitialValues(
 ) {
   const safe = extracted ?? {};
   const title =
-    category === "KTP"
-      ? `e-KTP ${safe.fullName || "Pribadi"}`
+    category === "PBB"
+      ? `SPPT PBB ${safe.taxYear ? `Tahun ${safe.taxYear}` : ""} ${safe.taxpayerName || ""}`.trim()
       : category === "SIM"
       ? `SIM ${safe.licenseClass || ""} ${safe.fullName || "Pribadi"}`.replace(
           /\s+/g,
@@ -40,13 +40,15 @@ function buildInitialValues(
       : `STNK ${safe.plateNumber || safe.brandType || "Kendaraan"}`;
 
   const number =
-    category === "KTP"
-      ? String(safe.nik ?? "")
+    category === "PBB"
+      ? String(safe.nop ?? "")
       : category === "SIM"
       ? String(safe.licenseNumber ?? "")
       : String(safe.plateNumber ?? safe.registrationNumber ?? "");
 
-  const owner = String(safe.ownerName ?? safe.fullName ?? "");
+  const owner = String(
+    safe.taxpayerName ?? safe.ownerName ?? safe.fullName ?? ""
+  );
 
   const noteParts: string[] = [];
   if (safe.placeOfBirth || safe.dateOfBirth) {
@@ -56,6 +58,9 @@ function buildInitialValues(
   }
   if (safe.licenseClass) noteParts.push(`Golongan: ${safe.licenseClass}`);
   if (safe.address) noteParts.push(`Alamat: ${safe.address}`);
+  if (safe.objectAddress) noteParts.push(`Letak Objek: ${safe.objectAddress}`);
+  if (safe.taxYear) noteParts.push(`Tahun Pajak: ${safe.taxYear}`);
+  if (safe.taxAmount) noteParts.push(`Ketetapan PBB: ${safe.taxAmount}`);
   if (safe.brandType) noteParts.push(`Merek / Tipe: ${safe.brandType}`);
   if (safe.frameNumber) noteParts.push(`No. Rangka: ${safe.frameNumber}`);
   if (safe.engineNumber) noteParts.push(`No. Mesin: ${safe.engineNumber}`);
@@ -66,7 +71,7 @@ function buildInitialValues(
     holderName: owner,
     issueDate: String(safe.issueDate ?? ""),
     annualDueDate: String(safe.annualDueDate ?? ""),
-    expiryDate: category === "KTP" ? "" : String(safe.expiryDate ?? ""),
+    expiryDate: String(safe.expiryDate ?? ""),
     notes: noteParts.join("\n"),
   };
 }
@@ -78,6 +83,7 @@ export default function OcrReviewScreen() {
   const session = useMemo(() => getPendingScanSession(), []);
   const payload = session?.payload;
   const classification = payload?.classification;
+  const dateRoleCls = payload?.date_role_classification;
 
   const initialCategory: DocumentCategory =
     payload?.effective_type ?? classification?.predicted_type ?? "SIM";
@@ -125,10 +131,17 @@ export default function OcrReviewScreen() {
     ? `${Math.round(classification.confidence_score * 100)}%`
     : "-";
 
+  const dateRoleConf =
+    dateRoleCls?.overall_confidence ?? classification?.confidence_score ?? null;
+  const dateRoleConfPct =
+    dateRoleConf !== null ? `${Math.round(dateRoleConf * 100)}%` : "-";
+  const needsHitlDateCheck = Boolean(
+    classification?.needs_manual_selection || dateRoleCls?.needs_manual_selection
+  );
+
   const handleCategorySwitch = (next: DocumentCategory) => {
     setCategory(next);
-    if (next === "KTP") {
-      setExpiryDate("");
+    if (next !== "STNK") {
       setAnnualDueDate("");
     }
   };
@@ -140,18 +153,16 @@ export default function OcrReviewScreen() {
       return;
     }
     if (!holderName.trim()) {
-      setError("Nama pemegang/pemilik dokumen wajib diisi sebelum konfirmasi.");
+      setError("Nama pemegang/pemilik/wajib pajak wajib diisi sebelum konfirmasi.");
       return;
     }
     if (issueDate.trim() && !isValidIsoDate(issueDate.trim())) {
       setError("Format tanggal terbit harus YYYY-MM-DD.");
       return;
     }
-    if (category !== "KTP") {
-      if (!expiryDate.trim() || !isValidIsoDate(expiryDate.trim())) {
-        setError("Tanggal masa berlaku wajib diisi dengan format YYYY-MM-DD.");
-        return;
-      }
+    if (!expiryDate.trim() || !isValidIsoDate(expiryDate.trim())) {
+      setError("Tanggal jatuh tempo / masa berlaku wajib diisi dengan format YYYY-MM-DD.");
+      return;
     }
     if (
       category === "STNK" &&
@@ -170,14 +181,15 @@ export default function OcrReviewScreen() {
         document_number: docNumber.trim() || null,
         holder_name: holderName.trim(),
         issue_date: issueDate.trim() || null,
-        expiry_date: category === "KTP" ? null : expiryDate.trim(),
+        expiry_date: expiryDate.trim(),
         annual_due_date:
           category === "STNK" ? annualDueDate.trim() || null : null,
         notes: notes.trim() || null,
         raw_text: payload.extractedText || "-",
         extracted_data: payload.extractedData ?? {},
         extraction_method: `OCR+${payload.extraction_mode ?? extractionMode}_IE`,
-        confidence_score: classification?.confidence_score ?? null,
+        date_role_confidence: dateRoleConf,
+        confidence_score: dateRoleConf,
       });
 
       setPendingScanSession(null);
@@ -215,7 +227,7 @@ export default function OcrReviewScreen() {
       <View
         style={[
           styles.classCard,
-          classification?.needs_manual_selection && styles.classCardWarn,
+          needsHitlDateCheck && styles.classCardWarn,
         ]}
       >
         <View style={styles.classHeader}>
@@ -223,16 +235,18 @@ export default function OcrReviewScreen() {
             Klasifikasi: {classification?.predicted_type ?? category}
           </Text>
           <View style={styles.confBadge}>
-            <Text style={styles.confText}>Keyakinan {confidencePct}</Text>
+            <Text style={styles.confText}>
+              Dokumen {confidencePct} · Peran Tanggal {dateRoleConfPct}
+            </Text>
           </View>
         </View>
         <Text style={styles.classSub}>
           Metode Ekstraksi: {payload.extraction_mode ?? extractionMode}
         </Text>
-        {classification?.needs_manual_selection ? (
+        {needsHitlDateCheck ? (
           <Text style={styles.warnNeedManual}>
-            Keyakinan klasifikasi di bawah 70%. Pastikan jenis dokumen yang
-            dipilih di bawah sudah sesuai.
+            Keyakinan di bawah 70%. Harap periksa kategori dokumen dan tanggal
+            jatuh tempo di bawah sebelum menyimpan.
           </Text>
         ) : null}
       </View>
@@ -274,7 +288,7 @@ export default function OcrReviewScreen() {
 
       <Text style={styles.catSwitchLabel}>Kategori Dokumen Terkonfirmasi</Text>
       <View style={styles.catRow}>
-        {(["KTP", "SIM", "STNK"] as DocumentCategory[]).map((type) => {
+        {(["SIM", "STNK", "PBB"] as DocumentCategory[]).map((type) => {
           const active = category === type;
           return (
             <TouchableOpacity
@@ -285,7 +299,7 @@ export default function OcrReviewScreen() {
               <Text
                 style={[styles.catChipText, active && styles.catChipTextActive]}
               >
-                {type === "KTP" ? "KTP-el" : type}
+                {type === "PBB" ? "SPPT PBB" : type}
               </Text>
             </TouchableOpacity>
           );
@@ -300,8 +314,8 @@ export default function OcrReviewScreen() {
         />
         <FormField
           label={
-            category === "KTP"
-              ? "NIK (16 Digit)"
+            category === "PBB"
+              ? "NOP PBB (18 Digit)"
               : category === "SIM"
               ? "Nomor SIM"
               : "Nomor Polisi / Registrasi STNK"
@@ -311,51 +325,50 @@ export default function OcrReviewScreen() {
           autoCapitalize="characters"
         />
         <FormField
-          label="Nama Pemilik / Pemegang *"
+          label={
+            category === "PBB"
+              ? "Nama Wajib Pajak *"
+              : "Nama Pemilik / Pemegang *"
+          }
           value={holderName}
           onChangeText={setHolderName}
           autoCapitalize="characters"
         />
         <FormField
-          label="Tanggal Terbit (Opsional)"
+          label={
+            category === "PBB"
+              ? "Tanggal Penetapan / Terbit SPPT (Opsional)"
+              : "Tanggal Terbit (Opsional)"
+          }
           value={issueDate}
           onChangeText={setIssueDate}
           placeholder="YYYY-MM-DD"
           autoCapitalize="none"
         />
 
-        {category === "KTP" ? (
-          <View style={styles.ktpBox}>
-            <Text style={styles.ktpBoxText}>
-              KTP-el berlaku Seumur Hidup (UU No. 24/2013). Pengingat berkala
-              otomatis dinonaktifkan.
-            </Text>
-          </View>
-        ) : (
-          <>
-            {category === "STNK" ? (
-              <FormField
-                label="Tanggal Pajak Tahunan (PKB)"
-                value={annualDueDate}
-                onChangeText={setAnnualDueDate}
-                placeholder="YYYY-MM-DD"
-                autoCapitalize="none"
-              />
-            ) : null}
+        {category === "STNK" ? (
+          <FormField
+            label="Tanggal Pajak Tahunan (PKB)"
+            value={annualDueDate}
+            onChangeText={setAnnualDueDate}
+            placeholder="YYYY-MM-DD"
+            autoCapitalize="none"
+          />
+        ) : null}
 
-            <FormField
-              label={
-                category === "STNK"
-                  ? "Masa Berlaku Plat (5 Tahunan) *"
-                  : "Tanggal Kedaluwarsa SIM *"
-              }
-              value={expiryDate}
-              onChangeText={setExpiryDate}
-              placeholder="YYYY-MM-DD"
-              autoCapitalize="none"
-            />
-          </>
-        )}
+        <FormField
+          label={
+            category === "STNK"
+              ? "Masa Berlaku Plat (5 Tahunan) *"
+              : category === "PBB"
+              ? "Tanggal Jatuh Tempo SPPT PBB (1 Tahunan) *"
+              : "Tanggal Kedaluwarsa SIM (5 Tahunan) *"
+          }
+          value={expiryDate}
+          onChangeText={setExpiryDate}
+          placeholder="YYYY-MM-DD"
+          autoCapitalize="none"
+        />
 
         <FormField
           label="Detail Hasil Ekstraksi & Catatan"
@@ -409,6 +422,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    flexWrap: "wrap",
+    gap: 6,
   },
   classTitle: { color: Colors.primaryDark, fontSize: 14, fontWeight: "800" },
   confBadge: {
@@ -484,13 +499,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
-  ktpBox: {
-    marginTop: 14,
-    padding: 12,
-    borderRadius: 12,
-    backgroundColor: Colors.primaryLight,
-  },
-  ktpBoxText: { color: Colors.primaryDark, fontSize: 12, lineHeight: 17 },
   error: {
     marginTop: 12,
     color: Colors.danger,

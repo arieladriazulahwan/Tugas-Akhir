@@ -89,12 +89,13 @@ export async function runMigration() {
       await conn.execute(`UPDATE documents SET user_id = ? WHERE user_id IS NULL`, [budiId]);
     }
 
-    // 4. Modifikasi document_type agar mendukung 3 tipe resmi: 'SIM', 'KTP', 'STNK'
-    // serta buat expiry_date nullable (karena KTP seumur hidup)
-    console.log("[MIGRASI] 4. Memperbarui ENUM document_type ('SIM', 'KTP', 'STNK') dan expiry_date nullable...");
+    // 4. Hapus rekaman KTP-el lama bila ada (sekarang di luar cakupan pengingat sesuai Batasan Masalah)
+    //    lalu perbarui ENUM document_type menjadi ('SIM', 'STNK', 'PBB')
+    console.log("[MIGRASI] 4. Memperbarui ENUM document_type ('SIM', 'STNK', 'PBB')...");
+    await conn.execute(`DELETE FROM documents WHERE document_type = 'KTP'`);
     await conn.execute(`
-      ALTER TABLE documents 
-      MODIFY COLUMN document_type ENUM('SIM', 'KTP', 'STNK') NOT NULL,
+      ALTER TABLE documents
+      MODIFY COLUMN document_type ENUM('SIM', 'STNK', 'PBB') NOT NULL,
       MODIFY COLUMN expiry_date DATE NULL
     `);
 
@@ -110,14 +111,31 @@ export async function runMigration() {
       console.log("[MIGRASI] Kolom 'annual_due_date' sudah ada pada tabel documents.");
     }
 
-    // 6. Perluas ENUM reminder_type pada tabel reminders (BEFORE_EXPIRY, ON_EXPIRY, AFTER_EXPIRY, ANNUAL_DUE)
-    console.log("[MIGRASI] 6. Memperluas ENUM reminder_type pada tabel reminders...");
+    // 6. Periksa kolom extraction_results agar selaras dengan ERD (date_role_confidence)
+    console.log("[MIGRASI] 6. Memeriksa kolom tabel 'extraction_results'...");
+    const [extCols]: any = await conn.execute(`SHOW COLUMNS FROM extraction_results`);
+    const extColNames = extCols.map((c: any) => c.Field);
+    if (extColNames.includes("confidence_score") && !extColNames.includes("date_role_confidence")) {
+      await conn.execute(`
+        ALTER TABLE extraction_results
+        CHANGE COLUMN confidence_score date_role_confidence DECIMAL(5,2) NULL
+      `);
+    } else if (!extColNames.includes("date_role_confidence")) {
+      await conn.execute(`
+        ALTER TABLE extraction_results
+        ADD COLUMN date_role_confidence DECIMAL(5,2) NULL AFTER extraction_method
+      `);
+    }
+
+    // 7. Perluas ENUM reminder_type pada tabel reminders (BEFORE_EXPIRY, ON_EXPIRY, AFTER_EXPIRY, ANNUAL_DUE)
+    console.log("[MIGRASI] 7. Memperluas ENUM reminder_type pada tabel reminders...");
     await conn.execute(`
       ALTER TABLE reminders
       MODIFY COLUMN reminder_type ENUM('BEFORE_EXPIRY', 'ON_EXPIRY', 'AFTER_EXPIRY', 'ANNUAL_DUE') NOT NULL DEFAULT 'BEFORE_EXPIRY'
     `);
 
-    // 7. Pastikan kolom new_expiry_date pada tabel document_versions dapat bernilai NULL (untuk riwayat pembaruan KTP-el)
+    // 8. Pastikan kolom new_expiry_date pada tabel document_versions dapat bernilai NULL
+    console.log("[MIGRASI] 8. Mengatur kolom 'new_expiry_date' pada document_versions menjadi nullable...");
     console.log("[MIGRASI] 7. Mengatur kolom 'new_expiry_date' pada document_versions menjadi nullable...");
     await conn.execute(`
       ALTER TABLE document_versions

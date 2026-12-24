@@ -1,3 +1,8 @@
+import {
+  classifyDateRoles,
+  DateRoleClassificationResult,
+} from "./classification.service";
+
 export type ExtractionMode = "HYBRID" | "BASELINE_NORM" | "BASELINE";
 
 export interface SimExtractionResult {
@@ -12,24 +17,8 @@ export interface SimExtractionResult {
   address: string | null;
   occupation: string | null;
   expiryDate: string | null;
-  warnings: string[];
-}
-
-export interface KtpExtractionResult {
-  documentType: "KTP";
-  extractionMode?: ExtractionMode;
-  nik: string | null;
-  fullName: string | null;
-  placeOfBirth: string | null;
-  dateOfBirth: string | null;
-  gender: string | null;
-  address: string | null;
-  religion: string | null;
-  maritalStatus: string | null;
-  occupation: string | null;
-  nationality: string | null;
-  expiryDate: null;
-  validUntilNote: string;
+  dateRoleConfidence?: number | null;
+  dateRoleDetails?: DateRoleClassificationResult;
   warnings: string[];
 }
 
@@ -48,25 +37,41 @@ export interface StnkExtractionResult {
   color: string | null;
   annualDueDate: string | null;
   expiryDate: string | null;
+  dateRoleConfidence?: number | null;
+  dateRoleDetails?: DateRoleClassificationResult;
+  warnings: string[];
+}
+
+export interface PbbExtractionResult {
+  documentType: "PBB";
+  extractionMode?: ExtractionMode;
+  nop: string | null;
+  taxYear: string | null;
+  taxpayerName: string | null;
+  objectAddress: string | null;
+  taxAmount: string | null;
+  issueDate: string | null;
+  expiryDate: string | null;
+  dateRoleConfidence?: number | null;
+  dateRoleDetails?: DateRoleClassificationResult;
   warnings: string[];
 }
 
 export type DocumentExtractionResult =
   | SimExtractionResult
-  | KtpExtractionResult
-  | StnkExtractionResult;
+  | StnkExtractionResult
+  | PbbExtractionResult;
 
 // ==========================================
-// ALGORITMA LEVENSHTEIN DISTANCE & SIMILARITY
-// Sesuai Persamaan (2.2) & (2.3) Bab II Proposal
+// ALGORITMA DUAL-METRIC LEVENSHTEIN & PARTIAL ALIGNMENT
+// Sesuai Persamaan (2), (3), & (4) Bab II Proposal Revisi
 // ==========================================
 
 export const FUZZY_SIMILARITY_THRESHOLD = 0.75;
 
 /**
  * Menghitung jarak edit minimum (insersi, delesi, substitusi) antara dua string
- * menggunakan algoritma pemrograman dinamis (Wagner-Fischer).
- * Sesuai Persamaan (2.2) pada Bab II.
+ * menggunakan pemrograman dinamis. Sesuai Persamaan (2) Bab II.
  */
 export function levenshteinDistance(a: string, b: string): number {
   const s = a.toUpperCase().trim();
@@ -89,9 +94,9 @@ export function levenshteinDistance(a: string, b: string): number {
     for (let j = 1; j <= n; j++) {
       const cost = s[i - 1] === t[j - 1] ? 0 : 1;
       dp[i][j] = Math.min(
-        dp[i - 1][j] + 1,      // Delesi
-        dp[i][j - 1] + 1,      // Insersi
-        dp[i - 1][j - 1] + cost // Substitusi
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + cost
       );
     }
   }
@@ -100,9 +105,8 @@ export function levenshteinDistance(a: string, b: string): number {
 }
 
 /**
- * Menghitung rasio kemiripan ternormalisasi (0.00 s.d. 1.00) antara dua string.
- * Similarity(a, b) = 1 - lev(a, b) / max(|a|, |b|)
- * Sesuai Persamaan (2.3) pada Bab II.
+ * Menghitung Similarity_global(a, b) = 1 - lev(a, b) / max(|a|, |b|).
+ * Sesuai Persamaan (3) Bab II.
  */
 export function calculateStringSimilarity(a: string, b: string): number {
   const s = a.toUpperCase().trim();
@@ -113,6 +117,41 @@ export function calculateStringSimilarity(a: string, b: string): number {
 
   const dist = levenshteinDistance(s, t);
   return Math.round((1 - dist / maxLen) * 1000) / 1000;
+}
+
+/**
+ * Menghitung Normalized Partial Substring Alignment:
+ * max_{s <= b, |s| = |a|} (1 - lev(a, s) / |a|) untuk |a| >= 4 dan |a| <= |b|.
+ * Menangani ketidaklengkapan huruf pada label kunci hasil OCR sesuai Persamaan (4).
+ */
+export function calculatePartialSubstringSimilarity(a: string, b: string): number {
+  const s = a.toUpperCase().trim();
+  const t = b.toUpperCase().trim();
+
+  if (s.length < 4 || s.length > t.length) return 0;
+
+  const winLen = s.length;
+  let best = 0;
+  for (let i = 0; i <= t.length - winLen; i++) {
+    const slice = t.slice(i, i + winLen);
+    const dist = levenshteinDistance(s, slice);
+    const sim = 1 - dist / winLen;
+    if (sim > best) {
+      best = sim;
+    }
+  }
+
+  return Math.round(best * 1000) / 1000;
+}
+
+/**
+ * Menghitung Similarity_dual(a, b) sesuai Persamaan (4) Bab II Proposal Revisi:
+ * menggabungkan kemiripan utuh (global) dan pencocokan potongan berurutan (partial).
+ */
+export function calculateDualMetricSimilarity(a: string, b: string): number {
+  const globalSim = calculateStringSimilarity(a, b);
+  const partialSim = calculatePartialSubstringSimilarity(a, b);
+  return Math.max(globalSim, partialSim);
 }
 
 function normalizeLabelForCompare(label: string): string {
@@ -127,26 +166,31 @@ export interface FuzzyLabelMatch {
   line: string;
   index: number;
   valuePart: string;
+  nextLine: string | null;
   matchedLabel: string;
   similarity: number;
 }
 
 /**
  * Mencari baris pada teks OCR yang memiliki label mirip dengan salah satu targetLabels
- * menggunakan Levenshtein Distance (ambang batas default >= 0.75).
- * Menangani kasus salah baca karakter OCR pada label (misal "N4MA", "8ERLAKU HING6A",
- * "N0M0R REGISTRASI", "TEMPAT/T6L LAHIR") baik dengan maupun tanpa titik dua (:).
+ * menggunakan Dual-Metric Similarity (ambang batas default tau_s = 0.75).
+ * Mendukung konteks baris berikutnya (`nextLine`) apabila nilai berpindah baris.
  */
 export function findLineByFuzzyLabel(
   lines: string[],
   targetLabels: string[],
   threshold: number = FUZZY_SIMILARITY_THRESHOLD
 ): FuzzyLabelMatch | null {
+  let bestMatch: FuzzyLabelMatch | null = null;
+  let bestRank = -1;
+
   for (let idx = 0; idx < lines.length; idx++) {
     const line = lines[idx];
+    const nextLine = idx + 1 < lines.length ? lines[idx + 1] : null;
+    let matchedColonOnLine = false;
 
-    // 1. Jika baris memiliki pemisah ':' atau ';'
-    const sepMatch = line.match(/^([^:：;]{2,40})[:：;]\s*(.*)$/);
+    // 1. Prioritaskan baris dengan pemisah ':' atau ';' secara utuh
+    const sepMatch = line.match(/^([^:：;]{2,44})[:：;]\s*(.*)$/);
     if (sepMatch) {
       const rawLeft = sepMatch[1].replace(/^\s*\d+\s*[.)]\s*/, "").trim();
       const rightVal = sepMatch[2].trim();
@@ -154,12 +198,27 @@ export function findLineByFuzzyLabel(
 
       for (const target of targetLabels) {
         const normTarget = normalizeLabelForCompare(target);
-        const sim = calculateStringSimilarity(normLeft, normTarget);
-        if (sim >= threshold) {
-          return {
+        const minLen =
+          normTarget.length <= 4
+            ? Math.min(3, normTarget.length)
+            : Math.max(4, Math.ceil(normTarget.length * 0.55));
+        if (normLeft.length < minLen) continue;
+
+        const sim =
+          normTarget.length <= 4
+            ? calculateStringSimilarity(normLeft, normTarget)
+            : calculateDualMetricSimilarity(normLeft, normTarget);
+        const coverage = Math.min(1, normLeft.length / Math.max(1, normTarget.length));
+        const rank = sim * 0.85 + coverage * 0.15;
+
+        if (sim >= threshold && rank > bestRank) {
+          bestRank = rank;
+          matchedColonOnLine = true;
+          bestMatch = {
             line,
             index: idx,
             valuePart: rightVal,
+            nextLine,
             matchedLabel: target,
             similarity: sim,
           };
@@ -167,43 +226,64 @@ export function findLineByFuzzyLabel(
       }
     }
 
-    // 2. Pencocokan berbasis jendela kata (sliding token window) pada awal/tengah baris
-    const strippedLine = line.replace(/^\s*\d+\s*[.)]\s*/, "").trim();
-    const tokens = strippedLine.split(/\s+/);
+    // Jika baris berpemisah titik dua sudah cocok penuh pada sisi label, jangan potong ulang label dengan token slicer
+    if (matchedColonOnLine || sepMatch) {
+      continue;
+    }
 
+    // 2. Pencocokan jendela token pada baris tanpa pemisah ':' (mis. spasi / pindah baris)
+    //    Lewati baris bernomor data SIM ("1. NAMA", "2. TTL") agar isi data tidak dianggap label
+    if (/^\s*\d+\s*[.)]\s*/.test(line)) {
+      continue;
+    }
+
+    const tokens = line.trim().split(/\s+/);
     for (const target of targetLabels) {
       const normTarget = normalizeLabelForCompare(target);
       const targetTokenCount = normTarget.split(/\s+/).length;
+      const minLen =
+        normTarget.length <= 4
+          ? Math.min(3, normTarget.length)
+          : Math.max(4, Math.ceil(normTarget.length * 0.55));
 
-      // Uji jendela kata dari awal baris (atau mulai indeks 0..2 jika ada noise di awal)
-      const maxStart = Math.min(2, Math.max(0, tokens.length - targetTokenCount));
-      for (let start = 0; start <= maxStart; start++) {
-        for (const winLen of [targetTokenCount, targetTokenCount + 1]) {
-          if (start + winLen > tokens.length) continue;
-          const candidateTokens = tokens.slice(start, start + winLen);
-          const candidateStr = normalizeLabelForCompare(candidateTokens.join(" "));
-          const sim = calculateStringSimilarity(candidateStr, normTarget);
+      for (const winLen of [
+        Math.max(1, targetTokenCount - 1),
+        targetTokenCount,
+        targetTokenCount + 1,
+      ]) {
+        if (winLen > tokens.length) continue;
+        const candidateTokens = tokens.slice(0, winLen);
+        const candidateStr = normalizeLabelForCompare(candidateTokens.join(" "));
+        if (candidateStr.length < minLen) continue;
 
-          if (sim >= threshold) {
-            const remainderTokens = tokens.slice(start + winLen);
-            const valuePart = remainderTokens
-              .join(" ")
-              .replace(/^[:：;.,\-]+\s*/, "")
-              .trim();
-            return {
-              line,
-              index: idx,
-              valuePart,
-              matchedLabel: target,
-              similarity: sim,
-            };
-          }
+        const sim =
+          normTarget.length <= 4
+            ? calculateStringSimilarity(candidateStr, normTarget)
+            : calculateDualMetricSimilarity(candidateStr, normTarget);
+        const coverage = Math.min(1, candidateStr.length / Math.max(1, normTarget.length));
+        const rank = sim * 0.85 + coverage * 0.15;
+
+        if (sim >= threshold && rank > bestRank) {
+          bestRank = rank;
+          const remainderTokens = tokens.slice(winLen);
+          const valuePart = remainderTokens
+            .join(" ")
+            .replace(/^[:：;.,\-]+\s*/, "")
+            .trim();
+          bestMatch = {
+            line,
+            index: idx,
+            valuePart,
+            nextLine,
+            matchedLabel: target,
+            similarity: sim,
+          };
         }
       }
     }
   }
 
-  return null;
+  return bestMatch;
 }
 
 // ==========================================
@@ -219,9 +299,8 @@ function cleanLine(line: string): string {
 }
 
 /**
- * Mengoreksi substitusi karakter OCR yang sering tertukar pada sekuens angka
- * (misal 'O' -> '0', 'I'/'l' -> '1', 'Z' -> '2', 'S' -> '5', 'G' -> '6', 'B' -> '8').
- * Digunakan pada mode BASELINE_NORM dan HYBRID (Studi Ablasi Bab III).
+ * Mengoreksi substitusi karakter OCR yang sering tertukar pada sekuens angka:
+ * O->0, I/l->1, Z->2, S->5, G->6, B->8.
  */
 export function normalizeOcrDigits(input: string): string {
   return input
@@ -238,16 +317,20 @@ function usesDigitNormalization(mode: ExtractionMode): boolean {
 }
 
 /**
- * Menyamarkan atribut identitas sensitif (NIK 16 digit, nomor SIM, dan detail alamat)
- * pada raw_text sebelum disimpan ke tabel log extraction_results sesuai prinsip
- * minimisasi data UU PDP No. 27 Tahun 2022.
+ * Menyamarkan informasi identitas sensitif (NIK 16 digit, Nomor SIM, NOP 18 digit, dan alamat)
+ * pada raw_text sebelum disimpan ke database (PII Masking sesuai UU PDP No. 27 Tahun 2022).
  */
 export function redactSensitiveRawText(rawText: string): string {
   return rawText
     .replace(/\b(\d{4})\d{8}(\d{4})\b/g, "$1********$2")
-    .replace(/\b(\d{4})-(\d{4})-(\d{6})\b/g, "$1-****-***$3".slice(0, 16))
+    .replace(/\b(\d{4})-(\d{4})-(\d{6})\b/g, "$1-****-****$3".slice(0, 16))
     .replace(
-      /^(\s*(?:ALAMAT|ADDRESS)\s*[:.]?\s*)(.+)$/gim,
+      /\b(\d{2}[.\s-]?\d{2})([.\s-]?\d{3}[.\s-]?\d{3}[.\s-]?\d{3}[-.\s]?\d{4})([.\s-]?\d)\b/g,
+      "$1.***.***.***-****$3"
+    )
+    .replace(/\b(\d{4})\d{10}(\d{4})\b/g, "$1**********$2")
+    .replace(
+      /^(\s*(?:ALAMAT|ADDRESS|LETAK\s+OBJEK\s+PAJAK)\s*[:.]?\s*)(.+)$/gim,
       (_match, prefix: string, val: string) =>
         `${prefix}${val.slice(0, 5)}*** [REDACTED]`
     );
@@ -284,19 +367,16 @@ export function normalizeDate(value: string): string | null {
   if (!value) return null;
   const trimmed = value.trim();
 
-  // Format 1: DD-MM-YYYY, DD/MM/YYYY, DD.MM.YYYY
   const numMatch = trimmed.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
   if (numMatch) {
     return formatIsoDate(Number(numMatch[3]), Number(numMatch[2]), Number(numMatch[1]));
   }
 
-  // Format 2: YYYY-MM-DD
   const isoMatch = trimmed.match(/^(\d{4})[./-](\d{1,2})[./-](\d{1,2})$/);
   if (isoMatch) {
     return formatIsoDate(Number(isoMatch[1]), Number(isoMatch[2]), Number(isoMatch[3]));
   }
 
-  // Format 3: DD MMMM YYYY (e.g. 15 AUG 2028, 15 AGS / AUG 2028, 17 AGUSTUS 1990)
   const textMonthMatch = trimmed.match(
     /^(\d{1,2})\s+([A-Za-z]{3,9})(?:\s*[\/&]\s*[A-Za-z]{3,9})?\s+(\d{4})$/
   );
@@ -317,7 +397,6 @@ export function findDate(
   value: string,
   mode: ExtractionMode = "HYBRID"
 ): string | null {
-  // Cek format tanggal berbasis teks (misal 15 AUG 2028 atau 17 AGUSTUS 1990)
   const textMonthMatch = value.match(
     /\b(\d{1,2})\s+([A-Za-z]{3,9}(?:\s*[\/&]\s*[A-Za-z]{3,9})?)\s+(\d{4})\b/
   );
@@ -326,23 +405,28 @@ export function findDate(
     if (normalized) return normalized;
   }
 
-  // Cek format numerik DD-MM-YYYY atau DD/MM/YYYY
   const numMatch = value.match(/\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/);
   if (numMatch) {
     const normalized = normalizeDate(numMatch[0]);
     if (normalized) return normalized;
   }
 
-  // Cek format ISO YYYY-MM-DD
   const isoMatch = value.match(/\b\d{4}[./-]\d{1,2}[./-]\d{1,2}\b/);
   if (isoMatch) {
     const normalized = normalizeDate(isoMatch[0]);
     if (normalized) return normalized;
   }
 
-  // Pada mode BASELINE_NORM dan HYBRID, koreksi token tanggal yang mengalami salah baca karakter ke angka
-  // misal "16-O6-2O28" atau "O1-O7-1977"
   if (usesDigitNormalization(mode)) {
+    const noisyTextMonth = value.match(
+      /\b([0-9OIlSBG]{1,2})\s+([A-Za-z]{3,9}(?:\s*[\/&]\s*[A-Za-z]{3,9})?)\s+([0-9OIlSBG]{4})\b/i
+    );
+    if (noisyTextMonth) {
+      const cleaned = `${normalizeOcrDigits(noisyTextMonth[1])} ${noisyTextMonth[2]} ${normalizeOcrDigits(noisyTextMonth[3])}`;
+      const normalized = normalizeDate(cleaned);
+      if (normalized) return normalized;
+    }
+
     const noisyDateToken = value.match(
       /\b[0-9OIlSBG]{1,2}[./-][0-9OIlSBG]{1,2}[./-][0-9OIlSBG]{4}\b/i
     );
@@ -387,6 +471,15 @@ function cleanOccupation(value: string): string {
     .trim();
 }
 
+function extractWithCrossLineFallback(
+  fuzzy: FuzzyLabelMatch | null
+): string | null {
+  if (!fuzzy) return null;
+  if (fuzzy.valuePart && fuzzy.valuePart.trim()) return fuzzy.valuePart.trim();
+  if (fuzzy.nextLine && fuzzy.nextLine.trim()) return fuzzy.nextLine.trim();
+  return null;
+}
+
 // ==========================================
 // 1. EKSTRAKSI SURAT IZIN MENGEMUDI (SIM)
 // ==========================================
@@ -395,11 +488,9 @@ function extractSimNumber(
   text: string,
   mode: ExtractionMode = "HYBRID"
 ): string | null {
-  // Format terkelompok 14 digit (XXXX-XXXX-XXXXXX)
   const match = text.match(/\b\d{4}-\d{4}-\d{6}\b/);
   if (match) return match[0];
 
-  // Alternatif nomor SIM 14 digit bersambung atau format 12-16 digit numerik (termasuk SIM format NIK 16 digit)
   const fallback14 = text.match(/\b\d{14}\b/);
   if (fallback14) {
     const num = fallback14[0];
@@ -411,10 +502,9 @@ function extractSimNumber(
     return fallback12to16[0];
   }
 
-  // Mode BASELINE_NORM dan HYBRID: tangani salah baca karakter angka pada nomor SIM (misal 3242-77O7-OOOO31)
   if (usesDigitNormalization(mode)) {
     const noisyMatch = text.match(
-      /\b[0-9OIlSBG]{4}-[0-9OIlSBG]{4}-[0-9OIlSBG]{6}\b/i
+      /\b[0-9OIlSBGZ]{4}-[0-9OIlSBGZ]{4}-[0-9OIlSBGZ]{6}\b/i
     );
     if (noisyMatch) {
       const cleaned = normalizeOcrDigits(noisyMatch[0]);
@@ -423,7 +513,7 @@ function extractSimNumber(
       }
     }
 
-    const noisyDigits = text.match(/\b[0-9OIlSBG]{12,16}\b/i);
+    const noisyDigits = text.match(/\b[0-9OIlSBGZ]{12,16}\b/i);
     if (noisyDigits) {
       const cleaned = normalizeOcrDigits(noisyDigits[0]);
       if (/^\d{14}$/.test(cleaned)) {
@@ -446,11 +536,6 @@ function normalizeSimClassToken(rawClass: string): string {
     .trim();
 }
 
-/**
- * Mengekstrak golongan SIM sesuai Pasal 3 Perpol Nomor 5 Tahun 2021:
- * SIM A, SIM A UMUM, SIM B I, SIM B I UMUM, SIM B II, SIM B II UMUM,
- * SIM C, SIM C I, SIM C II, SIM D, dan SIM D I.
- */
 function extractLicenseClass(
   text: string,
   mode: ExtractionMode = "HYBRID"
@@ -475,7 +560,7 @@ function extractLicenseClass(
       "SURAT IZIN MENGEMUDI",
       "DRIVING LICENSE",
     ]);
-    if (fuzzyHeader && fuzzyHeader.valuePart) {
+    if (fuzzyHeader?.valuePart) {
       const classMatch = fuzzyHeader.valuePart.match(
         /^([A-D](?:\s*I{1,2})?(?:\s+UMUM)?)\b/i
       );
@@ -502,20 +587,19 @@ export function extractSimInformation(
     .join("\n");
 
   const lines = normalizedText.split("\n");
+  const dateRoles = classifyDateRoles(normalizedText, "SIM");
 
-  // 1. Nama pemilik: baris bernomor 1. atau label NAMA
+  // 1. Nama pemilik
   let fullName: string | null = null;
   const nameLine = lines.find((line) => /^\s*1\s*[.)]\s*/.test(line));
   if (nameLine) {
     fullName = nameLine.replace(/^\s*1\s*[.)]\s*/, "").trim() || null;
   } else if (mode === "HYBRID") {
     const fuzzyName = findLineByFuzzyLabel(lines, ["NAMA", "NAMA LENGKAP"]);
-    if (fuzzyName?.valuePart) {
-      fullName = fuzzyName.valuePart;
-    }
+    fullName = extractWithCrossLineFallback(fuzzyName);
   }
 
-  // 2. Tempat dan tanggal lahir: baris bernomor 2. atau label TEMPAT/TGL LAHIR
+  // 2. Tempat dan tanggal lahir
   let birthLine = lines.find((line) => /^\s*2\s*[.)]\s*/.test(line)) ?? null;
   let birthValue = birthLine ? birthLine.replace(/^\s*2\s*[.)]\s*/, "") : null;
 
@@ -525,9 +609,7 @@ export function extractSimInformation(
       "TEMPAT/TGL LAHIR",
       "TTL",
     ]);
-    if (fuzzyBirth?.valuePart) {
-      birthValue = fuzzyBirth.valuePart;
-    }
+    birthValue = extractWithCrossLineFallback(fuzzyBirth);
   }
 
   let placeOfBirth: string | null = null;
@@ -537,7 +619,7 @@ export function extractSimInformation(
     dateOfBirth = findDate(birthValue, mode);
 
     const dateMatch = birthValue.match(
-      /\b[0-9OIlSBG]{1,2}[./-][0-9OIlSBG]{1,2}[./-][0-9OIlSBG]{4}\b/i
+      /\b[0-9OIlSBGZ]{1,2}[./-][0-9OIlSBGZ]{1,2}[./-][0-9OIlSBGZ]{4}\b/i
     );
     if (dateMatch && dateMatch.index !== undefined) {
       placeOfBirth =
@@ -545,14 +627,17 @@ export function extractSimInformation(
     }
   }
 
-  // 3. Masa berlaku: regex eksak terlebih dahulu, lalu Levenshtein + heuristik pada mode HYBRID
+  // 3. Masa berlaku SIM 5 tahunan
   let expiryDate: string | null = null;
-  const expiryLine = lines.find((line) =>
+  const expiryLineIndex = lines.findIndex((line) =>
     /berlaku|hingga|expiry|expiration|valid\s*(?:until|through)|s\/d/i.test(line)
   );
 
-  if (expiryLine) {
-    expiryDate = findDate(expiryLine, mode);
+  if (expiryLineIndex !== -1) {
+    expiryDate = findDate(lines[expiryLineIndex], mode);
+    if (!expiryDate && mode === "HYBRID" && expiryLineIndex + 1 < lines.length) {
+      expiryDate = findDate(lines[expiryLineIndex + 1], mode);
+    }
   }
 
   if (!expiryDate && mode === "HYBRID") {
@@ -563,12 +648,22 @@ export function extractSimInformation(
       "BERLAKU SAMPAI",
     ]);
     if (fuzzyExpiry) {
-      expiryDate =
-        findDate(fuzzyExpiry.valuePart, mode) ?? findDate(fuzzyExpiry.line, mode);
+      const candidateExp =
+        findDate(fuzzyExpiry.valuePart, mode) ??
+        findDate(fuzzyExpiry.line, mode) ??
+        (fuzzyExpiry.nextLine ? findDate(fuzzyExpiry.nextLine, mode) : null);
+      if (candidateExp && candidateExp !== dateOfBirth) {
+        expiryDate = candidateExp;
+      }
     }
   }
 
-  // Heuristik posisi bawah untuk SIM (hanya pada mode HYBRID jika label rusak parah)
+  if (!expiryDate && mode === "HYBRID") {
+    if (dateRoles.best_by_role.FIVE_YEAR_EXPIRY) {
+      expiryDate = dateRoles.best_by_role.FIVE_YEAR_EXPIRY.iso_date;
+    }
+  }
+
   if (!expiryDate && mode === "HYBRID") {
     for (let i = lines.length - 1; i >= 0; i--) {
       const candidateDate = findDate(lines[i], mode);
@@ -588,10 +683,8 @@ export function extractSimInformation(
     );
   }
 
-  // 4. Jenis kelamin
   const genderLine =
     lines.find((line) => /\b(pria|laki-laki|wanita|perempuan)\b/i.test(line)) ?? "";
-
   let gender: string | null = null;
   if (/\b(pria|laki-laki)\b/i.test(genderLine)) {
     gender = "Laki-laki";
@@ -599,7 +692,6 @@ export function extractSimInformation(
     gender = "Perempuan";
   }
 
-  // 5. Pekerjaan
   let occupation: string | null = null;
   const occupationLine = lines.find((line) =>
     /pegawai|swasta|pelajar|mahasiswa|wiraswasta|pensiunan|pekerjaan/i.test(line)
@@ -613,14 +705,11 @@ export function extractSimInformation(
     }
   }
 
-  // 6. Alamat
   let address = extractFieldLine(lines, /^\s*(?:alamat|address)\s*[:：]/i);
-
   if (!address && mode === "HYBRID") {
     const fuzzyAddr = findLineByFuzzyLabel(lines, ["ALAMAT", "ADDRESS"]);
-    if (fuzzyAddr?.valuePart) {
-      address = cleanAddress(fuzzyAddr.valuePart);
-    }
+    const rawAddr = extractWithCrossLineFallback(fuzzyAddr);
+    if (rawAddr) address = cleanAddress(rawAddr);
   }
 
   if (!address) {
@@ -628,7 +717,6 @@ export function extractSimInformation(
       (line) =>
         /^\s*(?:pt\s*)?4\s*[.)]?\s*/i.test(line) || /\b(?:jl|jalan)\b/i.test(line)
     );
-
     if (addressLineIndex !== -1) {
       const addressParts: string[] = [];
       for (let i = addressLineIndex; i < lines.length; i++) {
@@ -643,14 +731,10 @@ export function extractSimInformation(
         ) {
           break;
         }
-
         const cleaned = line.replace(/^\s*(?:pt\s*)?4\s*[.)]?\s*/i, "");
         if (cleaned) addressParts.push(cleaned);
       }
-
-      address = addressParts.length
-        ? cleanAddress(addressParts.join(", "))
-        : null;
+      address = addressParts.length ? cleanAddress(addressParts.join(", ")) : null;
     }
   } else {
     address = cleanAddress(address);
@@ -668,6 +752,8 @@ export function extractSimInformation(
     address,
     occupation,
     expiryDate,
+    dateRoleConfidence: dateRoles.overall_confidence || null,
+    dateRoleDetails: dateRoles,
     warnings,
   };
 
@@ -685,186 +771,7 @@ export function extractSimInformation(
 }
 
 // ==========================================
-// 2. EKSTRAKSI KARTU TANDA PENDUDUK (KTP-el)
-// ==========================================
-
-function getKtpField(
-  lines: string[],
-  labelPattern: RegExp,
-  fuzzyLabels: string[],
-  mode: ExtractionMode
-): string | null {
-  for (const line of lines) {
-    const match = line.match(labelPattern);
-    if (match?.[1]?.trim()) {
-      return match[1].trim();
-    }
-  }
-
-  if (mode === "HYBRID" && fuzzyLabels.length > 0) {
-    const fuzzy = findLineByFuzzyLabel(lines, fuzzyLabels);
-    if (fuzzy?.valuePart) {
-      return fuzzy.valuePart;
-    }
-  }
-
-  return null;
-}
-
-export function extractKtpInformation(
-  rawText: string,
-  mode: ExtractionMode = "HYBRID"
-): KtpExtractionResult {
-  const warnings: string[] = [];
-
-  const lines = rawText
-    .replace(/\r/g, "\n")
-    .split("\n")
-    .map(cleanLine)
-    .filter(Boolean);
-
-  const text = lines.join("\n");
-
-  // 1. NIK terdiri dari 16 digit angka
-  let nik: string | null = null;
-  const nikMatch = text.match(/\b(?:NIK\s*[:.]?\s*)?(\d{16})\b/i);
-  if (nikMatch?.[1]) {
-    nik = nikMatch[1];
-  } else if (usesDigitNormalization(mode)) {
-    if (mode === "HYBRID") {
-      const fuzzyNik = findLineByFuzzyLabel(lines, ["NIK"]);
-      if (fuzzyNik?.valuePart) {
-        const cleanedDigits = normalizeOcrDigits(fuzzyNik.valuePart).replace(/\s+/g, "");
-        const m16 = cleanedDigits.match(/\b\d{16}\b/);
-        if (m16) nik = m16[0];
-      }
-    }
-    if (!nik) {
-      const noisyNik = text.match(/\b[0-9OIlSBG]{16}\b/);
-      if (noisyNik) {
-        const candidate = normalizeOcrDigits(noisyNik[0]);
-        if (/^\d{16}$/.test(candidate)) nik = candidate;
-      }
-    }
-  }
-
-  // 2. Nama
-  const fullName = getKtpField(
-    lines,
-    /^NAMA\s*[:.]\s*(.+)$/i,
-    ["NAMA"],
-    mode
-  );
-
-  // 3. Tempat dan tanggal lahir
-  let birthValue: string | null = null;
-  const birthLine = lines.find((line) =>
-    /(?:TEMPAT|T4)\s*[/ ]?\s*(?:TGL|TANGGAL)\s*LAHIR\s*[:.]/i.test(line)
-  );
-
-  if (birthLine) {
-    birthValue = birthLine
-      .replace(
-        /^.*?(?:TEMPAT|T4)\s*[/ ]?\s*(?:TGL|TANGGAL)\s*LAHIR\s*[:.]?\s*/i,
-        ""
-      )
-      .trim();
-  } else if (mode === "HYBRID") {
-    const fuzzyBirth = findLineByFuzzyLabel(lines, [
-      "TEMPAT/TGL LAHIR",
-      "TEMPAT TGL LAHIR",
-      "TEMPAT TANGGAL LAHIR",
-    ]);
-    if (fuzzyBirth?.valuePart) {
-      birthValue = fuzzyBirth.valuePart;
-    }
-  }
-
-  let placeOfBirth: string | null = null;
-  let dateOfBirth: string | null = null;
-
-  if (birthValue) {
-    dateOfBirth = findDate(birthValue, mode);
-
-    const dateMatch = birthValue.match(
-      /\b[0-9OIlSBG]{1,2}[./-][0-9OIlSBG]{1,2}[./-][0-9OIlSBG]{4}\b/i
-    );
-    if (dateMatch?.index !== undefined) {
-      placeOfBirth =
-        birthValue.slice(0, dateMatch.index).replace(/[,;\s]+$/, "").trim() || null;
-    }
-  }
-
-  // 4. Jenis kelamin
-  let gender: string | null = null;
-  let genderRaw = getKtpField(
-    lines,
-    /^JENIS\s*KELAMIN\s*[:.]\s*(.+)$/i,
-    ["JENIS KELAMIN"],
-    mode
-  );
-
-  if (genderRaw) {
-    if (/LAKI[\s-]*LAKI|PRIA/i.test(genderRaw)) {
-      gender = "Laki-laki";
-    } else if (/PEREMPUAN|WANITA/i.test(genderRaw)) {
-      gender = "Perempuan";
-    }
-  }
-
-  // 5. Alamat & rincian
-  const address = getKtpField(lines, /^ALAMAT\s*[:.]\s*(.+)$/i, ["ALAMAT"], mode);
-  const religion = getKtpField(lines, /^AGAMA\s*[:.]\s*(.+)$/i, ["AGAMA"], mode);
-  const maritalStatus = getKtpField(
-    lines,
-    /^STATUS\s*PERKAWINAN\s*[:.]\s*(.+)$/i,
-    ["STATUS PERKAWINAN"],
-    mode
-  );
-  const occupation = getKtpField(
-    lines,
-    /^PEKERJAAN\s*[:.]\s*(.+)$/i,
-    ["PEKERJAAN"],
-    mode
-  );
-  const nationality = getKtpField(
-    lines,
-    /^KEWARGANEGARAAN\s*[:.]\s*(.+)$/i,
-    ["KEWARGANEGARAAN"],
-    mode
-  );
-
-  if (!nik) {
-    warnings.push("NIK belum berhasil dikenali. Pastikan 16 digit NIK terbaca jelas.");
-  }
-  if (!fullName) {
-    warnings.push("Nama lengkap belum berhasil dikenali.");
-  }
-  if (!dateOfBirth) {
-    warnings.push("Tanggal lahir belum berhasil dikenali.");
-  }
-
-  return {
-    documentType: "KTP",
-    extractionMode: mode,
-    nik,
-    fullName,
-    placeOfBirth,
-    dateOfBirth,
-    gender,
-    address,
-    religion,
-    maritalStatus,
-    occupation,
-    nationality: nationality ?? "WNI",
-    expiryDate: null,
-    validUntilNote: "SEUMUR HIDUP",
-    warnings,
-  };
-}
-
-// ==========================================
-// 3. EKSTRAKSI SURAT TANDA NOMOR KENDARAAN (STNK)
+// 2. EKSTRAKSI SURAT TANDA NOMOR KENDARAAN (STNK)
 // ==========================================
 
 export function extractStnkInformation(
@@ -880,18 +787,38 @@ export function extractStnkInformation(
     .filter(Boolean);
 
   const text = lines.join("\n");
+  const dateRoles = classifyDateRoles(text, "STNK");
 
-  // 1. Ekstraksi Nomor Registrasi / Plat Polisi (misal: D 1234 ABC, B 5678 XYZ)
+  // 1. Nomor Registrasi / Plat Polisi
   let plateNumber: string | null = null;
-  const plateLine = lines.find((l) =>
-    /NOMOR\s+REGISTRASI|NO\.?\s*POLISI|NO\.?\s*REGISTRASI/i.test(l)
+  const plateIdx = lines.findIndex((l) =>
+    /NOMOR\s+REGISTRASI|NO\.?\s*POLISI|NO\.?\s*REGISTRASI|\bNRKB\b/i.test(l)
   );
 
-  if (plateLine) {
-    const m = plateLine.match(
-      /(?:NOMOR\s+REGISTRASI|NO\.?\s*POLISI|NO\.?\s*REGISTRASI)\s*[:.]?\s*([A-Z]{1,2}\s*\d{1,4}\s*[A-Z]{1,3})/i
+  if (plateIdx !== -1) {
+    const m = lines[plateIdx].match(
+      /(?:NOMOR\s+REGISTRASI|NO\.?\s*POLISI|NO\.?\s*REGISTRASI|\bNRKB\b)\s*[:.]?\s*([A-Z]{1,2}\s*[0-9OIlSBGZ]{1,4}\s*[A-Z]{1,3})/i
     );
-    if (m) plateNumber = m[1].replace(/\s+/g, " ").trim().toUpperCase();
+    if (m) {
+      const rawNumPart = m[1];
+      const parts = rawNumPart.match(/^([A-Z]{1,2})\s*([0-9OIlSBGZ]{1,4})\s*([A-Z]{1,3})$/i);
+      if (parts) {
+        const digits = usesDigitNormalization(mode)
+          ? normalizeOcrDigits(parts[2])
+          : parts[2];
+        if (/^\d{1,4}$/.test(digits)) {
+          plateNumber = `${parts[1].toUpperCase()} ${digits} ${parts[3].toUpperCase()}`;
+        }
+      }
+    }
+    if (!plateNumber && mode === "HYBRID" && plateIdx + 1 < lines.length) {
+      const nextM = lines[plateIdx + 1].match(
+        /\b([A-Z]{1,2})\s*(\d{1,4})\s*([A-Z]{1,3})\b/i
+      );
+      if (nextM) {
+        plateNumber = `${nextM[1].toUpperCase()} ${nextM[2]} ${nextM[3].toUpperCase()}`;
+      }
+    }
   }
 
   if (!plateNumber && mode === "HYBRID") {
@@ -900,12 +827,16 @@ export function extractStnkInformation(
       "NO REGISTRASI",
       "NO POLISI",
     ]);
-    if (fuzzyPlate?.valuePart) {
-      const m = fuzzyPlate.valuePart.match(
-        /\b([A-Z]{1,2})\s*(\d{1,4})\s*([A-Z]{1,3})\b/i
+    const plateSrc = extractWithCrossLineFallback(fuzzyPlate);
+    if (plateSrc) {
+      const m = plateSrc.match(
+        /\b([A-Z]{1,2})\s*([0-9OIlSBGZ]{1,4})\s*([A-Z]{1,3})\b/i
       );
       if (m) {
-        plateNumber = `${m[1].toUpperCase()} ${m[2]} ${m[3].toUpperCase()}`;
+        const d = normalizeOcrDigits(m[2]);
+        if (/^\d{1,4}$/.test(d)) {
+          plateNumber = `${m[1].toUpperCase()} ${d} ${m[3].toUpperCase()}`;
+        }
       }
     }
 
@@ -921,46 +852,55 @@ export function extractStnkInformation(
 
   // 2. Nama Pemilik
   let ownerName: string | null = null;
-  const nameLine = lines.find((l) => /NAMA\s+PEMILIK\s*[:.]/i.test(l));
-  if (nameLine) {
-    const m = nameLine.match(/NAMA\s+PEMILIK\s*[:.]?\s*(.+)$/i);
-    if (m?.[1]?.trim()) ownerName = m[1].trim();
+  const nameIdx = lines.findIndex((l) => /NAMA\s+PEMILIK\s*[:.]/i.test(l));
+  if (nameIdx !== -1) {
+    const m = lines[nameIdx].match(/NAMA\s+PEMILIK\s*[:.]\s*(.+)$/i);
+    if (m?.[1]?.trim()) {
+      ownerName = m[1].trim();
+    } else if (mode === "HYBRID" && nameIdx + 1 < lines.length) {
+      ownerName = lines[nameIdx + 1].trim() || null;
+    }
   } else if (mode === "HYBRID") {
     const fuzzyOwner = findLineByFuzzyLabel(lines, ["NAMA PEMILIK"]);
-    if (fuzzyOwner?.valuePart) ownerName = fuzzyOwner.valuePart;
+    ownerName = extractWithCrossLineFallback(fuzzyOwner);
   }
 
   // 3. Alamat Pemilik
   let address: string | null = null;
-  const addrLine = lines.find((l) => /^ALAMAT\s*[:.]/i.test(l));
-  if (addrLine) {
-    const m = addrLine.match(/^ALAMAT\s*[:.]?\s*(.+)$/i);
-    if (m?.[1]?.trim()) address = cleanAddress(m[1]);
+  const addrIdx = lines.findIndex((l) => /^ALAMAT\s*[:.]/i.test(l));
+  if (addrIdx !== -1) {
+    const m = lines[addrIdx].match(/^ALAMAT\s*[:.]\s*(.+)$/i);
+    if (m?.[1]?.trim()) {
+      address = cleanAddress(m[1]);
+    } else if (mode === "HYBRID" && addrIdx + 1 < lines.length) {
+      address = cleanAddress(lines[addrIdx + 1]) || null;
+    }
   } else if (mode === "HYBRID") {
     const fuzzyAddr = findLineByFuzzyLabel(lines, ["ALAMAT"]);
-    if (fuzzyAddr?.valuePart) address = cleanAddress(fuzzyAddr.valuePart);
+    const rawAddr = extractWithCrossLineFallback(fuzzyAddr);
+    if (rawAddr) address = cleanAddress(rawAddr);
   }
 
   // 4. Merk / Tipe Kendaraan
   let brandType: string | null = null;
   const brandLine = lines.find((l) => /MERK\s*[\/&]\s*T(?:IPE|YPE)\s*[:.]/i.test(l));
   if (brandLine) {
-    const m = brandLine.match(/MERK\s*[\/&]\s*T(?:IPE|YPE)\s*[:.]?\s*(.+)$/i);
+    const m = brandLine.match(/MERK\s*[\/&]\s*T(?:IPE|YPE)\s*[:.]\s*(.+)$/i);
     if (m?.[1]?.trim()) brandType = m[1].trim();
   } else if (mode === "HYBRID") {
     const fuzzyBrand = findLineByFuzzyLabel(lines, ["MERK / TYPE", "MERK / TIPE", "MERK TYPE"]);
-    if (fuzzyBrand?.valuePart) brandType = fuzzyBrand.valuePart;
+    brandType = extractWithCrossLineFallback(fuzzyBrand);
   }
 
   // 5. Jenis / Model Kendaraan
   let vehicleType: string | null = null;
   const modelLine = lines.find((l) => /JENIS\s*[\/&]\s*MODEL\s*[:.]/i.test(l));
   if (modelLine) {
-    const m = modelLine.match(/JENIS\s*[\/&]\s*MODEL\s*[:.]?\s*(.+)$/i);
+    const m = modelLine.match(/JENIS\s*[\/&]\s*MODEL\s*[:.]\s*(.+)$/i);
     if (m?.[1]?.trim()) vehicleType = m[1].trim();
   } else if (mode === "HYBRID") {
     const fuzzyModel = findLineByFuzzyLabel(lines, ["JENIS / MODEL", "JENIS MODEL"]);
-    if (fuzzyModel?.valuePart) vehicleType = fuzzyModel.valuePart;
+    vehicleType = extractWithCrossLineFallback(fuzzyModel);
   }
 
   // 6. Tahun Pembuatan
@@ -971,8 +911,9 @@ export function extractStnkInformation(
     if (m?.[1]) manufactureYear = m[1];
   } else if (mode === "HYBRID") {
     const fuzzyYear = findLineByFuzzyLabel(lines, ["TAHUN PEMBUATAN"]);
-    if (fuzzyYear?.valuePart) {
-      const m = normalizeOcrDigits(fuzzyYear.valuePart).match(/\b(\d{4})\b/);
+    const rawYear = extractWithCrossLineFallback(fuzzyYear);
+    if (rawYear) {
+      const m = normalizeOcrDigits(rawYear).match(/\b(\d{4})\b/);
       if (m?.[1]) manufactureYear = m[1];
     }
   }
@@ -985,7 +926,7 @@ export function extractStnkInformation(
     if (m?.[1]) cylinderCapacity = m[1].trim();
   } else if (mode === "HYBRID") {
     const fuzzyCyl = findLineByFuzzyLabel(lines, ["ISI SILINDER"]);
-    if (fuzzyCyl?.valuePart) cylinderCapacity = fuzzyCyl.valuePart;
+    cylinderCapacity = extractWithCrossLineFallback(fuzzyCyl);
   }
 
   // 8. Nomor Rangka / VIN
@@ -1000,9 +941,8 @@ export function extractStnkInformation(
     if (m?.[1]) frameNumber = m[1].trim().toUpperCase();
   } else if (mode === "HYBRID") {
     const fuzzyFrame = findLineByFuzzyLabel(lines, ["NOMOR RANGKA", "NO RANGKA"]);
-    if (fuzzyFrame?.valuePart) {
-      frameNumber = fuzzyFrame.valuePart.split(/\s+/)[0].toUpperCase();
-    }
+    const rawFrame = extractWithCrossLineFallback(fuzzyFrame);
+    if (rawFrame) frameNumber = rawFrame.split(/\s+/)[0].toUpperCase();
   }
 
   // 9. Nomor Mesin
@@ -1013,9 +953,8 @@ export function extractStnkInformation(
     if (m?.[1]) engineNumber = m[1].trim().toUpperCase();
   } else if (mode === "HYBRID") {
     const fuzzyEngine = findLineByFuzzyLabel(lines, ["NOMOR MESIN", "NO MESIN"]);
-    if (fuzzyEngine?.valuePart) {
-      engineNumber = fuzzyEngine.valuePart.split(/\s+/)[0].toUpperCase();
-    }
+    const rawEng = extractWithCrossLineFallback(fuzzyEngine);
+    if (rawEng) engineNumber = rawEng.split(/\s+/)[0].toUpperCase();
   }
 
   // 10. Warna Kendaraan
@@ -1026,37 +965,52 @@ export function extractStnkInformation(
     if (m?.[1]) color = m[1].trim();
   } else if (mode === "HYBRID") {
     const fuzzyColor = findLineByFuzzyLabel(lines, ["WARNA"]);
-    if (fuzzyColor?.valuePart) color = fuzzyColor.valuePart;
+    color = extractWithCrossLineFallback(fuzzyColor);
   }
 
   // 11. Tanggal Pajak Tahunan (PKB / Jatuh Tempo Pajak)
   let annualDueDate: string | null = null;
-  const pkbLine = lines.find((l) =>
+  const pkbIdx = lines.findIndex((l) =>
     /(?:TANGGAL\s*PEMBAYARAN|JATUH\s*TEMPO|MASA\s*PAJAK|PKB|TETAPAN)\s*[:.]/i.test(l)
   );
-  if (pkbLine) {
-    annualDueDate = findDate(pkbLine, mode);
+  if (pkbIdx !== -1) {
+    annualDueDate = findDate(lines[pkbIdx], mode);
+    if (!annualDueDate && mode === "HYBRID" && pkbIdx + 1 < lines.length) {
+      annualDueDate = findDate(lines[pkbIdx + 1], mode);
+    }
   } else if (mode === "HYBRID") {
     const fuzzyPkb = findLineByFuzzyLabel(lines, [
       "JATUH TEMPO PAJAK",
       "JATUH TEMPO PKB",
       "MASA PAJAK PKB",
       "TANGGAL PEMBAYARAN",
-      "BERLAKU PKB",
+      "MASA BERLAKU PKB",
+      "PKB BERLAKU S/D",
     ]);
-    if (fuzzyPkb) {
+    if (
+      fuzzyPkb &&
+      !(
+        /BERLAKU\s*(?:SAMPAI|S\/D|HINGGA)|MASA\s*BERLAKU\s*STNK/i.test(fuzzyPkb.line) &&
+        !/PKB|PAJAK|SKPD/i.test(fuzzyPkb.line)
+      )
+    ) {
       annualDueDate =
-        findDate(fuzzyPkb.valuePart, mode) ?? findDate(fuzzyPkb.line, mode);
+        findDate(fuzzyPkb.valuePart, mode) ??
+        findDate(fuzzyPkb.line, mode) ??
+        (fuzzyPkb.nextLine ? findDate(fuzzyPkb.nextLine, mode) : null);
     }
   }
 
   // 12. Tanggal Berlaku STNK 5 Tahun (Berlaku Sampai)
   let expiryDate: string | null = null;
-  const expiryLine = lines.find((l) =>
+  const expiryIdx = lines.findIndex((l) =>
     /(?:BERLAKU\s*SAMPAI|MASA\s*BERLAKU\s*STNK)\s*[:.]/i.test(l)
   );
-  if (expiryLine) {
-    expiryDate = findDate(expiryLine, mode);
+  if (expiryIdx !== -1) {
+    expiryDate = findDate(lines[expiryIdx], mode);
+    if (!expiryDate && mode === "HYBRID" && expiryIdx + 1 < lines.length) {
+      expiryDate = findDate(lines[expiryIdx + 1], mode);
+    }
   } else if (mode === "HYBRID") {
     const fuzzyExp = findLineByFuzzyLabel(lines, [
       "BERLAKU SAMPAI",
@@ -1065,33 +1019,57 @@ export function extractStnkInformation(
     ]);
     if (fuzzyExp) {
       expiryDate =
-        findDate(fuzzyExp.valuePart, mode) ?? findDate(fuzzyExp.line, mode);
+        findDate(fuzzyExp.valuePart, mode) ??
+        findDate(fuzzyExp.line, mode) ??
+        (fuzzyExp.nextLine ? findDate(fuzzyExp.nextLine, mode) : null);
     }
   }
 
-  // Heuristik dua tanggal STNK & penurunan otomatis tanggal pajak tahunan (PKB) dari masa berlaku 5 tahunan
-  if (mode === "HYBRID" && (!annualDueDate || !expiryDate)) {
-    const datesFound: string[] = [];
-    for (const line of lines) {
-      const d = findDate(line, mode);
-      if (d && !datesFound.includes(d)) {
-        datesFound.push(d);
+  // Heuristik klasifikasi peran tanggal + penurunan otomatis jadwal PKB tahunan STNK
+  if (mode === "HYBRID") {
+    if (!annualDueDate && dateRoles.best_by_role.STNK_PKB_ANNUAL) {
+      annualDueDate = dateRoles.best_by_role.STNK_PKB_ANNUAL.iso_date;
+    }
+    if (!expiryDate && dateRoles.best_by_role.FIVE_YEAR_EXPIRY) {
+      expiryDate = dateRoles.best_by_role.FIVE_YEAR_EXPIRY.iso_date;
+    }
+
+    if (!annualDueDate || !expiryDate) {
+      const datesFound: string[] = [];
+      for (const line of lines) {
+        const d = findDate(line, mode);
+        if (
+          d &&
+          !datesFound.includes(d) &&
+          dateRoles.candidates.find((c) => c.iso_date === d)?.predicted_role !==
+            "NON_EXPIRY_DATE"
+        ) {
+          datesFound.push(d);
+        }
+      }
+
+      if (datesFound.length >= 2) {
+        datesFound.sort();
+        if (!annualDueDate) annualDueDate = datesFound[0];
+        if (!expiryDate) expiryDate = datesFound[datesFound.length - 1];
+      } else if (datesFound.length === 1 && !expiryDate) {
+        expiryDate = datesFound[0];
       }
     }
 
-    if (datesFound.length >= 2) {
-      datesFound.sort();
-      // Tanggal yang lebih dekat adalah jatuh tempo pajak tahunan (PKB)
-      if (!annualDueDate) annualDueDate = datesFound[0];
-      // Tanggal yang lebih jauh (5 tahun) adalah masa berlaku plat/STNK
-      if (!expiryDate) expiryDate = datesFound[datesFound.length - 1];
-    } else if (datesFound.length === 1) {
-      if (!expiryDate) expiryDate = datesFound[0];
+    // Cegah tanggal tunggal 5-tahunan terbaca ganda sebagai PKB tahunan bila tidak ada kandidat SKPD
+    if (
+      annualDueDate &&
+      expiryDate &&
+      annualDueDate === expiryDate &&
+      dateRoles.candidates.length === 1 &&
+      dateRoles.best_by_role.FIVE_YEAR_EXPIRY &&
+      !dateRoles.best_by_role.STNK_PKB_ANNUAL
+    ) {
+      annualDueDate = null;
     }
 
-    // Apabila hanya tanggal masa berlaku 5 tahunan STNK yang tercetak pada lembar yang dipindai,
-    // turunkan tanggal jatuh tempo pengesahan/pajak tahunan (annualDueDate) menggunakan tanggal
-    // dan bulan (MM-DD) yang sama pada siklus tahun berjalan/berikutnya.
+    // Penurunan otomatis jatuh tempo PKB tahunan dari tanggal-bulan masa berlaku 5 tahunan STNK
     if (expiryDate && !annualDueDate) {
       const [, monthStr, dayStr] = expiryDate.split("-");
       const expYear = Number(expiryDate.slice(0, 4));
@@ -1137,26 +1115,265 @@ export function extractStnkInformation(
     color,
     annualDueDate,
     expiryDate,
+    dateRoleConfidence: dateRoles.overall_confidence || null,
+    dateRoleDetails: dateRoles,
     warnings,
   };
 }
 
 // ==========================================
-// UNIFIED EXTRACTOR DISPATCHER (3 DOKUMEN)
+// 3. EKSTRAKSI SURAT PEMBERITAHUAN PAJAK TERHUTANG (SPPT PBB-P2)
+// ==========================================
+
+function formatNop18Digits(rawDigits: string): string | null {
+  const digits = rawDigits.replace(/\D/g, "");
+  if (digits.length !== 18) return null;
+  return `${digits.slice(0, 2)}.${digits.slice(2, 4)}.${digits.slice(4, 7)}.${digits.slice(
+    7,
+    10
+  )}.${digits.slice(10, 13)}-${digits.slice(13, 17)}.${digits.slice(17, 18)}`;
+}
+
+function getPbbField(
+  lines: string[],
+  labelPattern: RegExp,
+  fuzzyLabels: string[],
+  mode: ExtractionMode
+): string | null {
+  for (let i = 0; i < lines.length; i++) {
+    const match = lines[i].match(labelPattern);
+    if (match?.[1]?.trim()) {
+      return match[1].trim();
+    }
+    if (
+      mode === "HYBRID" &&
+      match &&
+      !match[1]?.trim() &&
+      i + 1 < lines.length &&
+      lines[i + 1].trim()
+    ) {
+      return lines[i + 1].trim();
+    }
+  }
+
+  if (mode === "HYBRID" && fuzzyLabels.length > 0) {
+    const fuzzy = findLineByFuzzyLabel(lines, fuzzyLabels);
+    return extractWithCrossLineFallback(fuzzy);
+  }
+
+  return null;
+}
+
+export function extractPbbInformation(
+  rawText: string,
+  mode: ExtractionMode = "HYBRID"
+): PbbExtractionResult {
+  const warnings: string[] = [];
+
+  const lines = rawText
+    .replace(/\r/g, "\n")
+    .split("\n")
+    .map(cleanLine)
+    .filter(Boolean);
+
+  const text = lines.join("\n");
+  const dateRoles = classifyDateRoles(text, "PBB");
+
+  // 1. NOP (Nomor Objek Pajak) 18 digit
+  let nop: string | null = null;
+  const formattedNopMatch = text.match(
+    /\b\d{2}[.\s-]?\d{2}[.\s-]?\d{3}[.\s-]?\d{3}[.\s-]?\d{3}[-.\s]?\d{4}[.\s-]?\d\b/
+  );
+  if (formattedNopMatch) {
+    nop = formatNop18Digits(formattedNopMatch[0]);
+  }
+  if (!nop) {
+    const plainNopMatch = text.match(/\b\d{18}\b/);
+    if (plainNopMatch) nop = formatNop18Digits(plainNopMatch[0]);
+  }
+  if (!nop && usesDigitNormalization(mode)) {
+    if (mode === "HYBRID") {
+      const fuzzyNop = findLineByFuzzyLabel(lines, ["NOP", "NOMOR OBJEK PAJAK"]);
+      const rawNop = extractWithCrossLineFallback(fuzzyNop);
+      if (rawNop) {
+        nop = formatNop18Digits(normalizeOcrDigits(rawNop));
+      }
+    }
+    if (!nop) {
+      const noisyFormattedNop = text.match(
+        /\b[0-9OIlSBGZ]{2}[.\s-]?[0-9OIlSBGZ]{2}[.\s-]?[0-9OIlSBGZ]{3}[.\s-]?[0-9OIlSBGZ]{3}[.\s-]?[0-9OIlSBGZ]{3}[-.\s]?[0-9OIlSBGZ]{4}[.\s-]?[0-9OIlSBGZ]\b/i
+      );
+      if (noisyFormattedNop) {
+        nop = formatNop18Digits(normalizeOcrDigits(noisyFormattedNop[0]));
+      }
+    }
+  }
+
+  // 2. Tahun Pajak
+  let taxYear: string | null = null;
+  const yearLine = lines.find((l) =>
+    /(?:TAHUN\s+PAJAK|SPPT\s+PBB\s+TAHUN|PAJAK\s+TAHUN|PAJAK\s+BUMI\s+DAN\s+BANGUNAN\s+TAHUN)/i.test(
+      l
+    )
+  );
+  if (yearLine) {
+    const ym = yearLine.match(/\b(20\d{2}|19\d{2})\b/);
+    if (ym) {
+      taxYear = ym[1];
+    } else if (usesDigitNormalization(mode)) {
+      const noisyY = normalizeOcrDigits(yearLine).match(/\b(20\d{2}|19\d{2})\b/);
+      if (noisyY) taxYear = noisyY[1];
+    }
+  } else if (mode === "HYBRID") {
+    const fuzzyYear = findLineByFuzzyLabel(lines, ["TAHUN PAJAK", "PBB TAHUN"]);
+    const rawYear = extractWithCrossLineFallback(fuzzyYear);
+    if (rawYear) {
+      const ym = normalizeOcrDigits(rawYear).match(/\b(20\d{2}|19\d{2})\b/);
+      if (ym) taxYear = ym[1];
+    }
+    if (!taxYear) {
+      const anyYearLine = lines.find((l) => /TAHUN/i.test(l));
+      if (anyYearLine) {
+        const ym = normalizeOcrDigits(anyYearLine).match(/\b(20\d{2}|19\d{2})\b/);
+        if (ym) taxYear = ym[1];
+      }
+    }
+  }
+
+  // 3. Nama Wajib Pajak
+  const taxpayerName = getPbbField(
+    lines,
+    /^(?:NAMA\s+WAJIB\s+PAJAK|WAJIB\s+PAJAK|NAMA\s+WP)\s*[:.]?\s*(.*)$/i,
+    ["NAMA WAJIB PAJAK", "WAJIB PAJAK", "NAMA WP"],
+    mode
+  );
+
+  // 4. Letak Objek Pajak
+  const rawObjAddr = getPbbField(
+    lines,
+    /^(?:LETAK\s+OBJEK\s+PAJAK|OBJEK\s+PAJAK|ALAMAT\s+OP)\s*[:.]?\s*(.*)$/i,
+    ["LETAK OBJEK PAJAK", "OBJEK PAJAK", "ALAMAT OBJEK"],
+    mode
+  );
+  const objectAddress = rawObjAddr ? cleanAddress(rawObjAddr) : null;
+
+  // 5. Nominal PBB Terhutang
+  const taxAmount = getPbbField(
+    lines,
+    /^(?:PBB\s+YANG\s+HARUS\s+DIBAYAR|YANG\s+HARUS\s+DIBAYAR|PAJAK\s+TERHUTANG)\s*[:.]?\s*(.*)$/i,
+    ["PBB YANG HARUS DIBAYAR", "YANG HARUS DIBAYAR", "PAJAK TERHUTANG"],
+    mode
+  );
+
+  // 6. Tanggal Penetapan / Terbit (NON_EXPIRY_DATE — dipisahkan agar tidak tertukar jatuh tempo)
+  let issueDate: string | null = null;
+  const issueIdx = lines.findIndex((l) =>
+    /(?:DITETAPKAN|T(?:GL|ANGGAL)\s*(?:TERBIT|PENETAPAN|CETAK))\b/i.test(l)
+  );
+  if (issueIdx !== -1) {
+    issueDate = findDate(lines[issueIdx], mode);
+    if (!issueDate && mode === "HYBRID" && issueIdx + 1 < lines.length) {
+      issueDate = findDate(lines[issueIdx + 1], mode);
+    }
+  } else if (mode === "HYBRID") {
+    const fuzzyIssue = findLineByFuzzyLabel(lines, [
+      "DITETAPKAN TANGGAL",
+      "DITETAPKAN",
+      "TANGGAL TERBIT",
+      "TANGGAL PENETAPAN",
+    ]);
+    if (fuzzyIssue) {
+      issueDate =
+        findDate(fuzzyIssue.valuePart, mode) ??
+        findDate(fuzzyIssue.line, mode) ??
+        (fuzzyIssue.nextLine ? findDate(fuzzyIssue.nextLine, mode) : null);
+    }
+    if (!issueDate && dateRoles.best_by_role.NON_EXPIRY_DATE) {
+      issueDate = dateRoles.best_by_role.NON_EXPIRY_DATE.iso_date;
+    }
+  }
+
+  // 7. Tanggal Jatuh Tempo Pembayaran PBB
+  let expiryDate: string | null = null;
+  const dueIdx = lines.findIndex((l) =>
+    /(?:T(?:GL|ANGGAL)\s*JATUH\s*TEMPO|JATUH\s*TEMPO(?:\s*PEMBAYARAN)?|BATAS\s*PEMBAYARAN)\s*[:.]?/i.test(
+      l
+    )
+  );
+  if (dueIdx !== -1) {
+    expiryDate = findDate(lines[dueIdx], mode);
+    if (!expiryDate && mode === "HYBRID" && dueIdx + 1 < lines.length) {
+      expiryDate = findDate(lines[dueIdx + 1], mode);
+    }
+  } else if (mode === "HYBRID") {
+    const fuzzyDue = findLineByFuzzyLabel(lines, [
+      "TGL JATUH TEMPO",
+      "TANGGAL JATUH TEMPO",
+      "JATUH TEMPO PEMBAYARAN",
+      "BATAS PEMBAYARAN",
+    ]);
+    if (fuzzyDue) {
+      expiryDate =
+        findDate(fuzzyDue.valuePart, mode) ??
+        findDate(fuzzyDue.line, mode) ??
+        (fuzzyDue.nextLine ? findDate(fuzzyDue.nextLine, mode) : null);
+    }
+  }
+
+  if (!expiryDate && mode === "HYBRID") {
+    if (dateRoles.best_by_role.PBB_ANNUAL_DUE) {
+      expiryDate = dateRoles.best_by_role.PBB_ANNUAL_DUE.iso_date;
+    } else {
+      // Pilih tanggal yang bukan tanggal penetapan/cetak
+      const nonIssueDate = dateRoles.candidates.find(
+        (c) => c.predicted_role !== "NON_EXPIRY_DATE" && c.iso_date !== issueDate
+      );
+      if (nonIssueDate) expiryDate = nonIssueDate.iso_date;
+    }
+  }
+
+  if (!nop) {
+    warnings.push("Nomor Objek Pajak (NOP 18 digit) belum berhasil dikenali.");
+  }
+  if (!taxpayerName) {
+    warnings.push("Nama Wajib Pajak belum berhasil dikenali.");
+  }
+  if (!expiryDate) {
+    warnings.push("Tanggal jatuh tempo SPPT PBB belum berhasil dikenali.");
+  }
+
+  return {
+    documentType: "PBB",
+    extractionMode: mode,
+    nop,
+    taxYear,
+    taxpayerName,
+    objectAddress,
+    taxAmount,
+    issueDate,
+    expiryDate,
+    dateRoleConfidence: dateRoles.overall_confidence || null,
+    dateRoleDetails: dateRoles,
+    warnings,
+  };
+}
+
+// ==========================================
+// UNIFIED EXTRACTOR DISPATCHER (SIM, STNK, PBB)
 // ==========================================
 
 export function extractDocumentInformation(
   rawText: string,
-  documentType: "KTP" | "SIM" | "STNK",
+  documentType: "SIM" | "STNK" | "PBB",
   mode: ExtractionMode = "HYBRID"
 ): DocumentExtractionResult {
   switch (documentType) {
-    case "KTP":
-      return extractKtpInformation(rawText, mode);
     case "SIM":
       return extractSimInformation(rawText, mode);
     case "STNK":
       return extractStnkInformation(rawText, mode);
+    case "PBB":
+      return extractPbbInformation(rawText, mode);
     default:
       return extractSimInformation(rawText, mode);
   }

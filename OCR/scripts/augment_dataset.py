@@ -1,4 +1,4 @@
-"""Skrip augmentasi citra dataset dokumen resmi (KTP-el, SIM, STNK) untuk menghasilkan variasi terukur:
+"""Skrip augmentasi citra dataset dokumen resmi (SIM, STNK, SPPT PBB-P2) untuk menghasilkan variasi terukur:
 1. Buram (Gaussian Blur sigma 1.5 - 3.0 & opsional Motion Blur)
 2. Miring (Rotasi 2D 10 - 25 derajat atau Distorsi Perspektif 3D)
 3. Gelap / Pencahayaan Redup (Gamma correction gamma 2.0 - 3.0 + shadow gradient + sensor noise)
@@ -159,7 +159,7 @@ def process_directory(input_dir: Path, output_dir: Path, seed: int = 42) -> list
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Augmentasi dataset citra dokumen resmi (KTP-el, SIM, STNK) ke kondisi baik, buram, miring, dan gelap."
+        description="Augmentasi dataset citra dokumen resmi (SIM, STNK, SPPT PBB-P2) ke kondisi baik, buram, miring, dan gelap."
     )
     parser.add_argument("--input", required=True, help="Direktori gambar bersih (Kondisi Baik).")
     parser.add_argument("--output", required=True, help="Direktori keluaran hasil augmentasi.")

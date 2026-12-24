@@ -899,7 +899,7 @@ body {
   background-color: #cbd5e1;
 }
 
-.doc-card.doc-type-ktp::before { background-color: #4f46e5; }
+.doc-card.doc-type-pbb::before { background-color: #0d9488; }
 .doc-card.doc-type-sim::before { background-color: #2563eb; }
 .doc-card.doc-type-stnk::before { background-color: #ea580c; }
 
@@ -928,7 +928,7 @@ body {
   flex-shrink: 0;
 }
 
-.doc-type-icon.ktp { background-color: #e0e7ff; color: #4338ca; }
+.doc-type-icon.pbb { background-color: #ccfbf1; color: #0f766e; }
 .doc-type-icon.sim { background-color: #dbeafe; color: #1e40af; }
 .doc-type-icon.stnk { background-color: #ffedd5; color: #c2410c; }
 
@@ -978,7 +978,7 @@ body {
 .badge-active { background-color: var(--success-bg); color: var(--success); border: 1px solid var(--success-border); }
 .badge-expiring { background-color: var(--warning-bg); color: var(--warning); border: 1px solid var(--warning-border); }
 .badge-expired { background-color: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger-border); }
-.badge-ktp { background-color: #e0e7ff; color: #4338ca; }
+.badge-pbb { background-color: #ccfbf1; color: #0f766e; }
 .badge-sim { background-color: #dbeafe; color: #1d4ed8; }
 .badge-stnk { background-color: #ffedd5; color: #c2410c; }
 

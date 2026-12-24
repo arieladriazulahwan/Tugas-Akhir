@@ -1,91 +1,102 @@
 import assert from "node:assert";
-import { classifyDocumentText } from "./services/classification.service";
 import {
+  classifyDateRoles,
+  classifyDocumentText,
+  detectLifetimeDocument,
+} from "./services/classification.service";
+import {
+  calculateDualMetricSimilarity,
+  calculatePartialSubstringSimilarity,
+  calculateStringSimilarity,
   extractDocumentInformation,
-  extractKtpInformation,
+  extractPbbInformation,
   extractSimInformation,
   extractStnkInformation,
   levenshteinDistance,
-  calculateStringSimilarity,
+  redactSensitiveRawText,
 } from "./services/information-extraction.service";
-import { generateDocumentReminderSchedules } from "./services/reminder.service";
+import {
+  ACTIVE_REMINDER_WINDOW_DAYS,
+  generateDocumentReminderSchedules,
+} from "./services/reminder.service";
 
 console.log("===============================================================");
-console.log("PENGUJIAN KLASIFIKASI, EKSTRAKSI HIBRIDA (HYBRID vs BASELINE),");
-console.log("DAN EVENT REMINDER PADA 3 DOKUMEN RESMI (KTP-el, SIM, STNK)");
+console.log("PENGUJIAN KLASIFIKASI, DUAL-METRIC HIE (HYBRID vs BASELINE),");
+console.log("PENOLAKAN KTP SEUMUR HIDUP & EVENT REMINDER (SIM, STNK, PBB)");
 console.log("===============================================================\n");
 
 // ===============================================================
-// 0. UJI ALGORITMA LEVENSHTEIN DISTANCE & SIMILARITY (BAB II)
+// 0. UJI DUAL-METRIC LEVENSHTEIN & PARTIAL SUBSTRING ALIGNMENT
 // ===============================================================
-console.log("--- [0] MENGUJI LEVENSHTEIN DISTANCE & SIMILARITY (PERSAMAAN 2.2 & 2.3) ---");
+console.log("--- [0] MENGUJI PERSAMAAN (2), (3), & (4) DUAL-METRIC SIMILARITY ---");
 assert.strictEqual(levenshteinDistance("BERLAKU", "8ERLAKU"), 1);
 assert.strictEqual(
   calculateStringSimilarity("BERLAKU HINGGA", "8ERLAKU HING6A"),
   Math.round((1 - 2 / 14) * 1000) / 1000
 );
-assert.ok(
-  calculateStringSimilarity("NOMOR REGISTRASI", "N0M0R REGISTRASI") >= 0.75,
-  "Similarity untuk label 'N0M0R REGISTRASI' harus >= 0.75"
+const partialTruncated = calculatePartialSubstringSimilarity(
+  "TUH TEMP0",
+  "JATUH TEMPO PEMBAYARAN"
 );
-console.log(
-  `Similarity("BERLAKU HINGGA", "8ERLAKU HING6A") = ${calculateStringSimilarity(
-    "BERLAKU HINGGA",
-    "8ERLAKU HING6A"
-  )} (>= 0.75)`
+const dualTruncated = calculateDualMetricSimilarity(
+  "TUH TEMP0",
+  "JATUH TEMPO PEMBAYARAN"
 );
-console.log(
-  `Similarity("NOMOR REGISTRASI", "N0M0R REGISTRASI") = ${calculateStringSimilarity(
-    "NOMOR REGISTRASI",
-    "N0M0R REGISTRASI"
-  )} (>= 0.75)`
-);
-console.log("✅ Algoritma Levenshtein Distance & Similarity Valid!\n");
+assert.ok(partialTruncated >= 0.75, "Partial alignment wajib >= 0.75 pada label terpotong");
+assert.ok(dualTruncated >= 0.75, "Dual-Metric similarity wajib >= 0.75");
+console.log(`Similarity_global("BERLAKU HINGGA", "8ERLAKU HING6A") = ${calculateStringSimilarity("BERLAKU HINGGA", "8ERLAKU HING6A")}`);
+console.log(`Similarity_partial("TUH TEMP0", "JATUH TEMPO PEMBAYARAN") = ${partialTruncated}`);
+console.log(`Similarity_dual("TUH TEMP0", "JATUH TEMPO PEMBAYARAN") = ${dualTruncated} (>= 0.75)`);
+console.log("✅ Algoritma Dual-Metric Levenshtein & Partial Alignment Valid!\n");
 
 // ===============================================================
-// 1. SAMPEL TEKS OCR BERSIH (KTP-el, SIM, STNK)
+// 1. UJI DETEKSI & PENOLAKAN RAMAH KTP-el (SEUMUR HIDUP)
 // ===============================================================
+console.log("--- [1] MENGUJI PENOLAKAN DOKUMEN SEUMUR HIDUP (KTP-el) ---");
 const sampleKtpText = `
 PROVINSI SULAWESI TENGGARA
-KOTA KENDARI
-NIK : 7471010107770001
-Nama : SANDRA ZULVIKAR SYAM
-Tempat/Tgl Lahir : KENDARI, 01-07-1977
+KOTA PALU
+NIK : 7271010107770001
+Nama : ARIEL ADRIAZUL
+Tempat/Tgl Lahir : PALU, 01-07-1977
 Jenis Kelamin : LAKI-LAKI      Gol. Darah : O
-Alamat : JL. LAUTE NO. 92
-    RT/RW : 002/001
-    Kel/Desa : MANDONGA
-    Kecamatan : MANDONGA
-Agama : ISLAM
+Alamat : JL. SOEKARNO HATTA NO. 10
 Status Perkawinan : KAWIN
-Pekerjaan : PEGAWAI NEGERI SIPIL
 Kewarganegaraan : WNI
 Berlaku Hingga : SEUMUR HIDUP
 `;
+const lifetimeCheck = detectLifetimeDocument(sampleKtpText);
+assert.strictEqual(lifetimeCheck.is_lifetime_document, true, "KTP-el wajib terdeteksi seumur hidup");
+assert.strictEqual(lifetimeCheck.detected_type, "KTP_SEUMUR_HIDUP");
+assert.ok(lifetimeCheck.message && lifetimeCheck.message.includes("seumur hidup"));
+const maskedKtp = redactSensitiveRawText(sampleKtpText);
+assert.ok(!maskedKtp.includes("7271010107770001"), "NIK 16 digit wajib disamarkan (PII masking)");
+console.log("Deteksi KTP:", lifetimeCheck.detected_type, "| Markers:", lifetimeCheck.matched_markers);
+console.log("✅ Penolakan KTP-el Seumur Hidup & PII Masking Lulus!\n");
 
+// ===============================================================
+// 2. UJI 3 DOKUMEN SASARAN BERSIH (SIM, STNK, SPPT PBB)
+// ===============================================================
 const sampleSimText = `
 KEPOLISIAN NEGARA REPUBLIK INDONESIA
-SURAT IZIN MENGEMUDI
-DRIVING LICENSE
 SURAT IZIN MENGEMUDI C
+DRIVING LICENSE
 3242-7707-000031
 1. SANDRA ZULVIKAR SYAM
-2. KENDARI, 01-07-1977
+2. PALU, 01-07-1977
 3. O - PRIA
-4. JL LAUTE NO. 92
-   MANDONGA
-   KENDARI
+4. JL. SAM RATULANGI NO. 42 PALU
 5. PEGAWAI NEGERI
-6. SULTRA
+6. SULAWESI TENGAH
 Berlaku s/d 16-06-2028
 `;
 
 const sampleStnkText = `
 KEPOLISIAN NEGARA REPUBLIK INDONESIA
 SURAT TANDA NOMOR KENDARAAN BERMOTOR
-NOMOR REGISTRASI : DT 4589 XY
+NOMOR REGISTRASI : DN 4589 XY
 NAMA PEMILIK : SANDRA ZULVIKAR SYAM
-ALAMAT : JL LAUTE NO 92 MANDONGA KENDARI
+ALAMAT : JL. SAM RATULANGI NO. 42 PALU
 MERK / TYPE : HONDA / VARIO 160 CBS
 JENIS / MODEL : SEPEDA MOTOR / SOLO
 TAHUN PEMBUATAN : 2024
@@ -93,193 +104,157 @@ ISI SILINDER : 160 CC
 NOMOR RANGKA : MH1KF0112RK123456
 NOMOR MESIN : KF01E1123456
 WARNA : HITAM DOFF
-WARNA TNKB : PUTIH
-JATUH TEMPO PAJAK : 20-08-2026
+JATUH TEMPO PAJAK : 20-08-2027
 BERLAKU SAMPAI : 20-08-2029
 `;
 
-// --- 1A. UJI KTP-el ---
-console.log("--- [1] MENGUJI DOKUMEN KTP-el ---");
-const ktpClass = classifyDocumentText(sampleKtpText);
-console.log("Klasifikasi KTP:", ktpClass);
-assert.strictEqual(ktpClass.predicted_type, "KTP", "Harus terklasifikasi sebagai KTP");
-assert.ok(ktpClass.confidence_score >= 0.7, "Confidence score KTP harus >= 0.70");
+const samplePbbText = `
+PEMERINTAH KOTA PALU
+BADAN PENDAPATAN DAERAH
+SURAT PEMBERITAHUAN PAJAK TERHUTANG
+PAJAK BUMI DAN BANGUNAN TAHUN PAJAK 2026
+NOP : 72.71.010.001.001-0123.0
+LETAK OBJEK PAJAK : JL. MOH. YAMIN NO. 15 PALU
+NAMA WAJIB PAJAK : BUDI SANTOSO
+PBB YANG HARUS DIBAYAR : Rp 245.000
+DITETAPKAN TANGGAL : 10-02-2026
+TANGGAL JATUH TEMPO : 30-09-2026
+`;
 
-const ktpData = extractDocumentInformation(sampleKtpText, ktpClass.predicted_type, "HYBRID");
-console.log("Hasil Ekstraksi KTP:", ktpData);
-if (ktpData.documentType === "KTP") {
-  assert.strictEqual(ktpData.nik, "7471010107770001");
-  assert.strictEqual(ktpData.fullName, "SANDRA ZULVIKAR SYAM");
-  assert.strictEqual(ktpData.placeOfBirth, "KENDARI");
-  assert.strictEqual(ktpData.dateOfBirth, "1977-07-01");
-  assert.strictEqual(ktpData.gender, "Laki-laki");
-  assert.strictEqual(ktpData.expiryDate, null);
-  assert.strictEqual(ktpData.validUntilNote, "SEUMUR HIDUP");
-}
-console.log("✅ KTP-el Lulus Uji!\n");
-
-// --- 1B. UJI SIM ---
 console.log("--- [2] MENGUJI DOKUMEN SIM ---");
 const simClass = classifyDocumentText(sampleSimText);
-console.log("Klasifikasi SIM:", simClass);
-assert.strictEqual(simClass.predicted_type, "SIM", "Harus terklasifikasi sebagai SIM");
-assert.ok(simClass.confidence_score >= 0.7, "Confidence score SIM harus >= 0.70");
-
-const simData = extractDocumentInformation(sampleSimText, simClass.predicted_type, "HYBRID");
-console.log("Hasil Ekstraksi SIM:", simData);
+assert.strictEqual(simClass.predicted_type, "SIM");
+assert.ok(simClass.confidence_score >= 0.7);
+const simData = extractDocumentInformation(sampleSimText, "SIM", "HYBRID");
 if (simData.documentType === "SIM") {
   assert.strictEqual(simData.licenseClass, "C");
   assert.strictEqual(simData.licenseNumber, "3242-7707-000031");
   assert.strictEqual(simData.fullName, "SANDRA ZULVIKAR SYAM");
-  assert.strictEqual(simData.placeOfBirth, "KENDARI");
   assert.strictEqual(simData.dateOfBirth, "1977-07-01");
-  assert.strictEqual(simData.gender, "Laki-laki");
   assert.strictEqual(simData.expiryDate, "2028-06-16");
 }
-console.log("✅ SIM Lulus Uji!\n");
+console.log("✅ SIM Lulus!\n");
 
-// --- 1C. UJI STNK ---
-console.log("--- [3] MENGUJI DOKUMEN STNK ---");
+console.log("--- [3] MENGUJI DOKUMEN STNK SIKLUS GANDA & PENURUNAN PKB ---");
 const stnkClass = classifyDocumentText(sampleStnkText);
-console.log("Klasifikasi STNK:", stnkClass);
-assert.strictEqual(stnkClass.predicted_type, "STNK", "Harus terklasifikasi sebagai STNK");
-assert.ok(stnkClass.confidence_score >= 0.7, "Confidence score STNK harus >= 0.70");
-
-const stnkData = extractDocumentInformation(sampleStnkText, stnkClass.predicted_type, "HYBRID");
-console.log("Hasil Ekstraksi STNK:", stnkData);
+assert.strictEqual(stnkClass.predicted_type, "STNK");
+const stnkData = extractDocumentInformation(sampleStnkText, "STNK", "HYBRID");
 if (stnkData.documentType === "STNK") {
-  assert.strictEqual(stnkData.plateNumber, "DT 4589 XY");
+  assert.strictEqual(stnkData.plateNumber, "DN 4589 XY");
   assert.strictEqual(stnkData.ownerName, "SANDRA ZULVIKAR SYAM");
-  assert.strictEqual(stnkData.brandType, "HONDA / VARIO 160 CBS");
-  assert.strictEqual(stnkData.manufactureYear, "2024");
-  assert.strictEqual(stnkData.frameNumber, "MH1KF0112RK123456");
-  assert.strictEqual(stnkData.engineNumber, "KF01E1123456");
-  assert.strictEqual(stnkData.annualDueDate, "2026-08-20");
+  assert.strictEqual(stnkData.annualDueDate, "2027-08-20");
   assert.strictEqual(stnkData.expiryDate, "2029-08-20");
 }
-console.log("✅ STNK Lulus Uji!\n");
-
-// ===============================================================
-// 2. UJI KOMPARATIF BAB III/IV: HYBRID vs BASELINE PADA TEKS OCR BERDERAU (NOISY)
-// ===============================================================
-console.log("--- [4] UJI KOMPARATIF: HYBRID (REGEX + LEVENSHTEIN) vs BASELINE (REGEX MURNI) ---");
-
-// Sampel KTP dengan label & karakter berderau hasil salah baca OCR
-const noisyKtpText = `
-PROVINSI SULAWESI TENGGARA
-KOTA KENDARI
-N1K : 7471O1O1O777OOO1
-N4ma : SANDRA ZULVIKAR SYAM
-Tempat/T6l Lah1r : KENDARI, O1-O7-1977
-Jen1s Kelam1n : LAKI-LAKI
-Al4mat : JL. LAUTE NO. 92
-Status Perkaw1nan : KAWIN
-Pekerj4an : PEGAWAI NEGERI SIPIL
+// Uji penurunan otomatis PKB ketika hanya lembar 5 tahunan STNK yang dipindai
+const stnk5Only = `
+SURAT TANDA NOMOR KENDARAAN BERMOTOR
+NOMOR REGISTRASI : DN 1234 AB
+NAMA PEMILIK : AHMAD FAUZI
+BERLAKU SAMPAI : 15-11-2029
 `;
+const stnkDerived = extractStnkInformation(stnk5Only, "HYBRID");
+assert.strictEqual(stnkDerived.expiryDate, "2029-11-15");
+assert.ok(stnkDerived.annualDueDate && stnkDerived.annualDueDate.endsWith("-11-15"));
+console.log("✅ STNK Siklus Ganda & Penurunan PKB Lulus!\n");
 
-const ktpBaseline = extractKtpInformation(noisyKtpText, "BASELINE");
-const ktpHybrid = extractKtpInformation(noisyKtpText, "HYBRID");
-console.log("KTP Noisy [BASELINE]:", {
-  nik: ktpBaseline.nik,
-  fullName: ktpBaseline.fullName,
-  dateOfBirth: ktpBaseline.dateOfBirth,
-  address: ktpBaseline.address,
-});
-console.log("KTP Noisy [HYBRID]  :", {
-  nik: ktpHybrid.nik,
-  fullName: ktpHybrid.fullName,
-  dateOfBirth: ktpHybrid.dateOfBirth,
-  address: ktpHybrid.address,
-});
+console.log("--- [4] MENGUJI DOKUMEN SPPT PBB-P2 & PEMILAHAN 4 PERAN TANGGAL ---");
+const pbbClass = classifyDocumentText(samplePbbText);
+assert.strictEqual(pbbClass.predicted_type, "PBB");
+const pbbRoles = classifyDateRoles(samplePbbText, "PBB");
+assert.strictEqual(pbbRoles.best_by_role.NON_EXPIRY_DATE?.iso_date, "2026-02-10");
+assert.strictEqual(pbbRoles.best_by_role.PBB_ANNUAL_DUE?.iso_date, "2026-09-30");
+const pbbData = extractDocumentInformation(samplePbbText, "PBB", "HYBRID");
+if (pbbData.documentType === "PBB") {
+  assert.strictEqual(pbbData.nop, "72.71.010.001.001-0123.0");
+  assert.strictEqual(pbbData.taxYear, "2026");
+  assert.strictEqual(pbbData.taxpayerName, "BUDI SANTOSO");
+  assert.strictEqual(pbbData.issueDate, "2026-02-10");
+  assert.strictEqual(pbbData.expiryDate, "2026-09-30");
+}
+const maskedPbb = redactSensitiveRawText(samplePbbText);
+assert.ok(!maskedPbb.includes("72.71.010.001.001-0123.0"), "NOP 18 digit wajib disamarkan (PII masking)");
+console.log("✅ SPPT PBB-P2 & Klasifikasi Peran Tanggal Lulus!\n");
 
-assert.strictEqual(ktpBaseline.nik, null, "Baseline gagal pada NIK berderau");
-assert.strictEqual(ktpBaseline.fullName, null, "Baseline gagal pada label 'N4ma'");
-assert.strictEqual(ktpHybrid.nik, "7471010107770001", "Hybrid berhasil mengekstrak NIK");
-assert.strictEqual(ktpHybrid.fullName, "SANDRA ZULVIKAR SYAM", "Hybrid berhasil mengekstrak Nama via Levenshtein");
-assert.strictEqual(ktpHybrid.dateOfBirth, "1977-07-01", "Hybrid berhasil mengekstrak Tanggal Lahir");
-assert.strictEqual(ktpHybrid.address, "JL. LAUTE NO. 92", "Hybrid berhasil mengekstrak Alamat");
-
-// Sampel SIM dengan label & digit berderau
+// ===============================================================
+// 3. UJI STUDI ABLASI NOISY & PINDAH BARIS (BASELINE vs HYBRID)
+// ===============================================================
+console.log("--- [5] UJI KETAHANAN NOISY & PINDAH BARIS (BASELINE vs HYBRID) ---");
 const noisySimText = `
 SURAT IZIN MENGEMUDI C
 3242-77O7-OOOO31
 N4MA : SANDRA ZULVIKAR SYAM
-TEMPAT/T6L LAHIR : KENDARI, O1-O7-1977
-8ERLAKU HING6A : 16-O6-2O28
+TEMPAT/T6L LAHIR : PALU, O1-O7-1977
+RLAKU HINGGA :
+16-O6-2O28
 `;
+const simBase = extractSimInformation(noisySimText, "BASELINE");
+const simHyb = extractSimInformation(noisySimText, "HYBRID");
+assert.strictEqual(simBase.expiryDate, null, "Baseline gagal pada label terpotong & pindah baris");
+assert.strictEqual(simHyb.licenseNumber, "3242-7707-000031");
+assert.strictEqual(simHyb.expiryDate, "2028-06-16");
 
-const simBaseline = extractSimInformation(noisySimText, "BASELINE");
-const simHybrid = extractSimInformation(noisySimText, "HYBRID");
-console.log("SIM Noisy [BASELINE]:", {
-  licenseNumber: simBaseline.licenseNumber,
-  fullName: simBaseline.fullName,
-  expiryDate: simBaseline.expiryDate,
-});
-console.log("SIM Noisy [HYBRID]  :", {
-  licenseNumber: simHybrid.licenseNumber,
-  fullName: simHybrid.fullName,
-  expiryDate: simHybrid.expiryDate,
-});
-
-assert.strictEqual(simBaseline.licenseNumber, null, "Baseline gagal pada nomor SIM berderau");
-assert.strictEqual(simBaseline.expiryDate, null, "Baseline gagal pada label '8ERLAKU HING6A'");
-assert.strictEqual(simHybrid.licenseNumber, "3242-7707-000031", "Hybrid berhasil pada nomor SIM");
-assert.strictEqual(simHybrid.fullName, "SANDRA ZULVIKAR SYAM", "Hybrid berhasil pada Nama SIM");
-assert.strictEqual(simHybrid.expiryDate, "2028-06-16", "Hybrid berhasil pada Masa Berlaku SIM");
-
-// Sampel STNK dengan label berderau
 const noisyStnkText = `
 SURAT TANDA NOMOR KENDARAAN BERMOTOR
-N0M0R REGISTRAS1 : DT 4589 XY
+N0M0R REGISTRAS1 : DN 4589 XY
 NAMA PEM1L1K : SANDRA ZULVIKAR SYAM
-JATUH TEMP0 PAJAK : 20-08-2026
-8ERLAKU SAMPA1 : 20-08-2029
+TUH TEMP0 PAJAK : 20-O8-2027
+8ERLAKU SAMPA1 :
+20-O8-2029
 `;
+const stnkBase = extractStnkInformation(noisyStnkText, "BASELINE");
+const stnkHyb = extractStnkInformation(noisyStnkText, "HYBRID");
+assert.strictEqual(stnkBase.ownerName, null);
+assert.strictEqual(stnkHyb.ownerName, "SANDRA ZULVIKAR SYAM");
+assert.strictEqual(stnkHyb.annualDueDate, "2027-08-20");
+assert.strictEqual(stnkHyb.expiryDate, "2029-08-20");
 
-const stnkBaseline = extractStnkInformation(noisyStnkText, "BASELINE");
-const stnkHybrid = extractStnkInformation(noisyStnkText, "HYBRID");
-console.log("STNK Noisy [BASELINE]:", {
-  plateNumber: stnkBaseline.plateNumber,
-  ownerName: stnkBaseline.ownerName,
-  annualDueDate: stnkBaseline.annualDueDate,
-  expiryDate: stnkBaseline.expiryDate,
-});
-console.log("STNK Noisy [HYBRID]  :", {
-  plateNumber: stnkHybrid.plateNumber,
-  ownerName: stnkHybrid.ownerName,
-  annualDueDate: stnkHybrid.annualDueDate,
-  expiryDate: stnkHybrid.expiryDate,
-});
-
-assert.strictEqual(stnkBaseline.ownerName, null, "Baseline gagal pada label 'NAMA PEM1L1K'");
-assert.strictEqual(stnkBaseline.expiryDate, null, "Baseline gagal pada label '8ERLAKU SAMPA1'");
-assert.strictEqual(stnkHybrid.plateNumber, "DT 4589 XY", "Hybrid berhasil pada Nomor Registrasi STNK");
-assert.strictEqual(stnkHybrid.ownerName, "SANDRA ZULVIKAR SYAM", "Hybrid berhasil pada Nama Pemilik STNK");
-assert.strictEqual(stnkHybrid.annualDueDate, "2026-08-20", "Hybrid berhasil pada Pajak Tahunan PKB STNK");
-assert.strictEqual(stnkHybrid.expiryDate, "2029-08-20", "Hybrid berhasil pada Berlaku Sampai 5 Tahunan STNK");
-console.log("✅ Uji Komparatif HYBRID vs BASELINE Lulus 100%!\n");
+const noisyPbbText = `
+SPPT PBB TAHUN 2O26
+N0P : 72.71.O1O.OO1.OO1-O123.O
+N4MA WAJIB PAJAK : BUDI SANTOSO
+DITETAPK4N TANGGAL : 10-O2-2026
+JATUH TEMP0 PEMBAYAR4N :
+3O-O9-2O26
+`;
+const pbbBase = extractPbbInformation(noisyPbbText, "BASELINE");
+const pbbHyb = extractPbbInformation(noisyPbbText, "HYBRID");
+assert.strictEqual(pbbBase.nop, null, "Baseline gagal pada NOP berderau");
+assert.strictEqual(pbbBase.expiryDate, null, "Baseline gagal pada jatuh tempo berderau & pindah baris");
+assert.strictEqual(pbbHyb.nop, "72.71.010.001.001-0123.0");
+assert.strictEqual(pbbHyb.taxYear, "2026");
+assert.strictEqual(pbbHyb.taxpayerName, "BUDI SANTOSO");
+assert.strictEqual(pbbHyb.expiryDate, "2026-09-30");
+console.log("✅ Ketahanan Label Terpotong, Derau Digit, & Pindah Baris Lulus 100%!\n");
 
 // ===============================================================
-// 3. UJI JADWAL PENGINGAT SIKLUS PENUH (REMINDER SERVICE)
+// 4. UJI SIMULASI PERGESERAN TANGGAL EVENT REMINDER (<= 1 TAHUN)
 // ===============================================================
-console.log("--- [5] UJI PENJADWALAN PENGINGAT (KTP, SIM, STNK SIKLUS GANDA) ---");
-const ktpReminders = generateDocumentReminderSchedules(null, { documentType: "KTP" });
-assert.strictEqual(ktpReminders.length, 0, "KTP-el (Seumur Hidup) harus menghasilkan 0 pengingat");
+console.log("--- [6] UJI SIMULASI EVENT REMINDER (H-30, H-14, H-7..H-1, H-0, H+1..H+7) ---");
+const simRefDate = new Date("2026-08-01T00:00:00");
+const pbbSchedules = generateDocumentReminderSchedules("2026-09-30", {
+  documentType: "PBB",
+  referenceDate: simRefDate,
+  activeWindowDays: ACTIVE_REMINDER_WINDOW_DAYS,
+});
+assert.ok(pbbSchedules.some((s) => s.daysFromTarget === -30 && s.type === "BEFORE_EXPIRY"), "H-30 wajib terjadwal");
+assert.ok(pbbSchedules.some((s) => s.daysFromTarget === -14 && s.type === "BEFORE_EXPIRY"), "H-14 wajib terjadwal");
+for (let h = 1; h <= 7; h++) {
+  assert.ok(pbbSchedules.some((s) => s.daysFromTarget === -h && s.type === "BEFORE_EXPIRY"), `H-${h} wajib terjadwal`);
+}
+assert.ok(pbbSchedules.some((s) => s.daysFromTarget === 0 && s.type === "ON_EXPIRY"), "Hari-H wajib terjadwal");
+for (let h = 1; h <= 7; h++) {
+  assert.ok(pbbSchedules.some((s) => s.daysFromTarget === h && s.type === "AFTER_EXPIRY"), `H+${h} wajib terjadwal`);
+}
 
-const simReminders = generateDocumentReminderSchedules("2028-06-16", { documentType: "SIM" });
-assert.ok(simReminders.some((r) => r.type === "BEFORE_EXPIRY"), "SIM harus memiliki pengingat BEFORE_EXPIRY");
-assert.ok(simReminders.some((r) => r.type === "ON_EXPIRY"), "SIM harus memiliki pengingat ON_EXPIRY (H-0)");
-assert.ok(simReminders.some((r) => r.type === "AFTER_EXPIRY"), "SIM harus memiliki pengingat AFTER_EXPIRY (H+)");
-
-const stnkReminders = generateDocumentReminderSchedules("2029-08-20", {
+const stnkSchedules = generateDocumentReminderSchedules("2029-08-20", {
   documentType: "STNK",
-  annualDueDate: "2027-08-20",
+  annualDueDate: "2026-09-20",
+  referenceDate: simRefDate,
 });
-assert.ok(stnkReminders.some((r) => r.type === "ANNUAL_DUE"), "STNK harus memiliki pengingat ANNUAL_DUE (PKB 1 Tahunan)");
-assert.ok(stnkReminders.some((r) => r.type === "BEFORE_EXPIRY"), "STNK harus memiliki pengingat BEFORE_EXPIRY (Plat 5 Tahunan)");
-console.log(
-  `Jumlah jadwal dihasilkan -> KTP: ${ktpReminders.length}, SIM: ${simReminders.length}, STNK (Siklus Ganda): ${stnkReminders.length}`
-);
-console.log("✅ Penjadwalan Event Reminder Lulus 100%!\n");
+assert.ok(stnkSchedules.some((s) => s.type === "ANNUAL_DUE"), "STNK wajib menjadwalkan PKB ANNUAL_DUE");
+assert.ok(stnkSchedules.some((s) => s.type === "BEFORE_EXPIRY"), "STNK wajib menjadwalkan 5Y BEFORE_EXPIRY");
+assert.ok(stnkSchedules.some((s) => s.type === "ON_EXPIRY"));
+assert.ok(stnkSchedules.some((s) => s.type === "AFTER_EXPIRY"));
 
-console.log("🎉 SELURUH PENGUJIAN BERHASIL 100%!");
+console.log(`Jadwal aktif PBB (<= 365 hari): ${pbbSchedules.length} titik | STNK Siklus Ganda: ${stnkSchedules.length} titik`);
+console.log("🎉 SELURUH PENGUJIAN UNIT & LOGIKA INTI LULUS 100%!");

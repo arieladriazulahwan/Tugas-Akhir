@@ -73,6 +73,8 @@ function addDaysToIso(isoDate: string, delta: number): string {
 export function getReminderLabel(type: ReminderType, offsetDays?: number): string {
   if (type === "ANNUAL_DUE") {
     if (offsetDays === 0) return "Pajak Tahunan PKB (Hari-H)";
+    if (offsetDays !== undefined && offsetDays < 0)
+      return `PKB Tahunan Terlambat (H+${Math.abs(offsetDays)})`;
     if (offsetDays !== undefined && offsetDays > 0)
       return `Pajak Tahunan PKB (H-${offsetDays})`;
     return "Pajak Tahunan (PKB STNK)";
@@ -94,9 +96,9 @@ export function getReminderLabel(type: ReminderType, offsetDays?: number): strin
 /**
  * Menghasilkan daftar jadwal pengingat siklus penuh sesuai aturan backend
  * (untuk Mode Offline/Demo saat backend tidak terhubung):
- * - KTP-el: 0 pengingat (Seumur Hidup)
- * - SIM: H-30, H-14, harian H-7 s/d H-1, H-0, serta H+1..H+7 & mingguan hingga 52 minggu
- * - STNK: Siklus ganda (PKB ANNUAL_DUE + Plat 5 tahun EXPIRY)
+ * - SIM: H-30, H-14, harian H-7 s/d H-1, H-0, serta H+1..H+7 & mingguan (tahun terakhir <= 1 tahun)
+ * - STNK: Siklus ganda (PKB ANNUAL_DUE 1 thn + Plat 5 tahun EXPIRY)
+ * - PBB (SPPT PBB-P2): Siklus jatuh tempo tahunan (1 thn)
  */
 export function generateLocalFullReminders(
   documents: DocumentRecord[]
@@ -113,15 +115,13 @@ export function generateLocalFullReminders(
   const beforeOffsets = [30, 14, 7, 6, 5, 4, 3, 2, 1, 0];
 
   for (const doc of documents) {
-    if (doc.category === "KTP") continue;
-
     const pushSchedule = (
       targetIso: string,
       daysBefore: number,
       remType: ReminderType
     ) => {
       const remDate = addDaysToIso(targetIso, -daysBefore);
-      if (remDate < todayIso) return; // Backend only keeps today/future PENDING schedules
+      if (remDate < todayIso) return;
       result.push({
         id: `${doc.id}-${remType}-${daysBefore}`,
         documentId: doc.id,
@@ -135,14 +135,15 @@ export function generateLocalFullReminders(
       });
     };
 
-    // STNK Pajak Tahunan (PKB)
     if (doc.category === "STNK" && doc.annualTaxDue) {
       for (const offset of beforeOffsets) {
         pushSchedule(doc.annualTaxDue, offset, "ANNUAL_DUE");
       }
+      for (let afterDay = 1; afterDay <= 7; afterDay++) {
+        pushSchedule(doc.annualTaxDue, -afterDay, "ANNUAL_DUE");
+      }
     }
 
-    // SIM atau STNK 5 Tahunan
     const mainExpiry =
       doc.category === "STNK" ? doc.fiveYearDue : doc.expiresAt;
     if (mainExpiry) {
@@ -154,11 +155,9 @@ export function generateLocalFullReminders(
         );
       }
 
-      // Pasca-kedaluwarsa harian H+1 s.d. H+7 (jika masih berlaku mendatang / baru saja lewat)
       for (let afterDay = 1; afterDay <= 7; afterDay++) {
         pushSchedule(mainExpiry, -afterDay, "AFTER_EXPIRY");
       }
-      // Sampel mingguan H+14..H+28 agar ringkas di daftar lokal
       for (const week of [2, 3, 4]) {
         pushSchedule(mainExpiry, -(week * 7), "AFTER_EXPIRY");
       }
@@ -200,87 +199,145 @@ export function levenshteinSimilarityClient(a: string, b: string): number {
   return Math.round((1 - dp[m][n] / maxLen) * 1000) / 1000;
 }
 
+export type OfflineSampleKey =
+  | "SIM_CLEAN"
+  | "SIM_NOISY"
+  | "STNK_CLEAN"
+  | "STNK_NOISY"
+  | "PBB_CLEAN"
+  | "PBB_NOISY"
+  | "KTP_LIFETIME";
+
 /**
  * Simulasi ekstraksi lokal untuk uji cepat pada Mode Demo Offline (saat Backend tidak aktif).
  */
 export function buildOfflineSampleOcrResult(
-  sampleKey:
-    | "KTP_CLEAN"
-    | "KTP_NOISY"
-    | "SIM_CLEAN"
-    | "SIM_NOISY"
-    | "STNK_CLEAN"
-    | "STNK_NOISY",
+  sampleKey: OfflineSampleKey,
   mode: ExtractionMode
 ): OcrScanPayload {
   const isNoisy = sampleKey.endsWith("_NOISY");
   const isHybrid = mode === "HYBRID";
 
-  if (sampleKey.startsWith("KTP")) {
+  if (sampleKey === "KTP_LIFETIME") {
+    return {
+      originalName: "sampel-ktp-seumur-hidup.jpg",
+      out_of_scope: true,
+      rejected_reason: "LIFETIME_DOCUMENT",
+      detected_lifetime_type: "KTP_SEUMUR_HIDUP",
+      matched_markers: ["SEUMUR HIDUP", "NIK 16 DIGIT", "KARTU TANDA PENDUDUK"],
+      rejection_message:
+        "Dokumen KTP-el berlaku seumur hidup dan berada di luar cakupan pengingat masa berlaku rutin PindaiMasa (mendukung SIM, STNK, dan SPPT PBB). Foto sementara telah dihapus otomatis.",
+      classification: null,
+      date_role_classification: null,
+      effective_type: null,
+      extraction_mode: mode,
+      extractedText:
+        "PROVINSI SULAWESI TENGAH\nKOTA PALU\nNIK : 7271********0001\nBerlaku Hingga : SEUMUR HIDUP",
+      extractedData: null,
+    };
+  }
+
+  const todayIso = [
+    new Date().getFullYear(),
+    String(new Date().getMonth() + 1).padStart(2, "0"),
+    String(new Date().getDate()).padStart(2, "0"),
+  ].join("-");
+
+  if (sampleKey.startsWith("PBB")) {
+    const pbbDue = addDaysToIso(todayIso, 25);
     const rawText = isNoisy
-      ? `PROVINSI SULAWESI TENGGARA\nKOTA KENDARI\nN1K : 7471O1O1O777OOO1\nN4MA : SANDRA ZULVIKAR SYAM\nTEMPAT/T6L LAHIR : KENDARI, O1-O7-1977\nAL4MAT : JL. LAUTE NO. 92\nSEUMUR HIDUP`
-      : `PROVINSI SULAWESI TENGGARA\nKOTA KENDARI\nNIK : 7471010107770001\nNama : SANDRA ZULVIKAR SYAM\nTempat/Tgl Lahir : KENDARI, 01-07-1977\nAlamat : JL. LAUTE NO. 92\nBerlaku Hingga : SEUMUR HIDUP`;
+      ? `SPPT PAJAK BUMI DAN BANGUNAN TAHUN 2O26\nN0P : 72.71.O1O.OO1.OO1-O123.O\nN4MA WAJIB PAJAK : BUDI SANTOSO\nDITETAPK4N TANGGAL : 10-O2-2026\nTUH TEMP0 PEMBAYARAN : ${pbbDue}`
+      : `SURAT PEMBERITAHUAN PAJAK TERHUTANG\nPAJAK BUMI DAN BANGUNAN TAHUN PAJAK 2026\nNOP : 72.71.010.001.001-0123.0\nNAMA WAJIB PAJAK : BUDI SANTOSO\nLETAK OBJEK PAJAK : JL. MOH. YAMIN NO. 15 PALU\nPBB YANG HARUS DIBAYAR : Rp 245.000\nDITETAPKAN TANGGAL : 10-02-2026\nTANGGAL JATUH TEMPO : ${pbbDue}`;
 
     if (isNoisy && !isHybrid) {
       return {
-        originalName: "sampel-ktp-berderau.jpg",
+        originalName: "sampel-pbb-berderau.jpg",
         classification: {
-          predicted_type: "KTP",
-          confidence_score: 0.78,
+          predicted_type: "PBB",
+          confidence_score: 0.76,
           needs_manual_selection: false,
         },
-        effective_type: "KTP",
+        date_role_classification: {
+          overall_confidence: 0.62,
+          needs_manual_selection: true,
+          threshold: 0.7,
+          candidates: [],
+        },
+        effective_type: "PBB",
         extraction_mode: mode,
         extractedText: rawText,
         extractedData: {
-          documentType: "KTP",
-          nik: "",
-          fullName: "",
-          placeOfBirth: "KENDARI",
-          dateOfBirth: "",
-          address: "",
-          expiryDate: null,
+          documentType: "PBB",
+          nop: "",
+          taxYear: "",
+          taxpayerName: "",
+          issueDate: "",
+          expiryDate: "",
           warnings: [
-            "Mode Baseline gagal mengenali label berderau 'N1K', 'N4MA', dan 'AL4MAT' tanpa Levenshtein Distance.",
+            "Mode Baseline gagal mengenali label terpotong 'TUH TEMP0' dan angka NOP berderau '72.71.O1O...' tanpa Dual-Metric HIE.",
           ],
         },
       };
     }
 
-    const simNik = levenshteinSimilarityClient("N1K", "NIK");
-    const simNama = levenshteinSimilarityClient("N4MA", "NAMA");
+    const simNop = levenshteinSimilarityClient("TUH TEMP0", "JATUH TEMPO");
     return {
-      originalName: isNoisy ? "sampel-ktp-berderau.jpg" : "sampel-ktp-bersih.jpg",
+      originalName: isNoisy ? "sampel-pbb-berderau.jpg" : "sampel-pbb-bersih.jpg",
       classification: {
-        predicted_type: "KTP",
-        confidence_score: isNoisy ? 0.86 : 0.99,
+        predicted_type: "PBB",
+        confidence_score: isNoisy ? 0.89 : 0.99,
         needs_manual_selection: false,
       },
-      effective_type: "KTP",
+      date_role_classification: {
+        overall_confidence: isNoisy ? 0.86 : 0.96,
+        needs_manual_selection: false,
+        threshold: 0.7,
+        candidates: [
+          {
+            raw_token: "10-02-2026",
+            iso_date: "2026-02-10",
+            line_index: 4,
+            context_line: "DITETAPKAN TANGGAL : 10-02-2026",
+            predicted_role: "NON_EXPIRY_DATE",
+            confidence: 0.91,
+            needs_manual_selection: false,
+          },
+          {
+            raw_token: pbbDue,
+            iso_date: pbbDue,
+            line_index: 5,
+            context_line: `TANGGAL JATUH TEMPO : ${pbbDue}`,
+            predicted_role: "PBB_ANNUAL_DUE",
+            confidence: isNoisy ? 0.86 : 0.96,
+            needs_manual_selection: false,
+          },
+        ],
+      },
+      effective_type: "PBB",
       extraction_mode: mode,
       extractedText: rawText,
       extractedData: {
-        documentType: "KTP",
-        nik: "7471010107770001",
-        fullName: "SANDRA ZULVIKAR SYAM",
-        placeOfBirth: "KENDARI",
-        dateOfBirth: "1977-07-01",
-        address: "JL. LAUTE NO. 92, MANDONGA, KENDARI",
-        expiryDate: null,
+        documentType: "PBB",
+        nop: "72.71.010.001.001-0123.0",
+        taxYear: "2026",
+        taxpayerName: "BUDI SANTOSO",
+        objectAddress: "JL. MOH. YAMIN NO. 15 PALU",
+        taxAmount: "Rp 245.000",
+        issueDate: "2026-02-10",
+        expiryDate: pbbDue,
         warnings: isNoisy
           ? [
-              `Levenshtein Recovery: 'N1K' -> 'NIK' (Sim: ${simNik}), 'N4MA' -> 'NAMA' (Sim: ${simNama}).`,
-              "KTP-el berlaku Seumur Hidup (UU No. 24/2013).",
+              `Dual-Metric Recovery: potongan label 'TUH TEMP0' selaras 'JATUH TEMPO' (Sim: ${simNop}) & pemilah peran memisahkan tanggal penetapan 10-02-2026.`,
             ]
-          : ["KTP-el berlaku Seumur Hidup (UU No. 24/2013)."],
+          : [],
       },
     };
   }
 
   if (sampleKey.startsWith("SIM")) {
     const rawText = isNoisy
-      ? `SURAT IZIN MENGEMUDI C\n3242-77O7-OOOO31\nN4MA : SANDRA ZULVIKAR SYAM\nTEMPAT/T6L LAHIR : KENDARI, O1-O7-1977\n8ERLAKU HING6A : 16-O6-2O28`
-      : `KEPOLISIAN NEGARA REPUBLIK INDONESIA\nSURAT IZIN MENGEMUDI C\n3242-7707-000031\n1. SANDRA ZULVIKAR SYAM\n2. KENDARI, 01-07-1977\n4. JL LAUTE NO 92 KENDARI\nBerlaku s/d 16-06-2028`;
+      ? `SURAT IZIN MENGEMUDI C\n3242-77O7-OOOO31\nN4MA : SANDRA ZULVIKAR SYAM\nTEMPAT/T6L LAHIR : PALU, O1-O7-1977\n8ERLAKU HING6A : 16-O6-2O28`
+      : `KEPOLISIAN NEGARA REPUBLIK INDONESIA\nSURAT IZIN MENGEMUDI C\n3242-7707-000031\n1. SANDRA ZULVIKAR SYAM\n2. PALU, 01-07-1977\n4. JL SAM RATULANGI NO 42 PALU\nBerlaku s/d 16-06-2028`;
 
     if (isNoisy && !isHybrid) {
       return {
@@ -289,6 +346,12 @@ export function buildOfflineSampleOcrResult(
           predicted_type: "SIM",
           confidence_score: 0.74,
           needs_manual_selection: false,
+        },
+        date_role_classification: {
+          overall_confidence: 0.61,
+          needs_manual_selection: true,
+          threshold: 0.7,
+          candidates: [],
         },
         effective_type: "SIM",
         extraction_mode: mode,
@@ -314,6 +377,31 @@ export function buildOfflineSampleOcrResult(
         confidence_score: isNoisy ? 0.88 : 0.99,
         needs_manual_selection: false,
       },
+      date_role_classification: {
+        overall_confidence: isNoisy ? 0.85 : 0.96,
+        needs_manual_selection: false,
+        threshold: 0.7,
+        candidates: [
+          {
+            raw_token: "01-07-1977",
+            iso_date: "1977-07-01",
+            line_index: 4,
+            context_line: "2. PALU, 01-07-1977",
+            predicted_role: "NON_EXPIRY_DATE",
+            confidence: 0.92,
+            needs_manual_selection: false,
+          },
+          {
+            raw_token: "16-06-2028",
+            iso_date: "2028-06-16",
+            line_index: 6,
+            context_line: "Berlaku s/d 16-06-2028",
+            predicted_role: "FIVE_YEAR_EXPIRY",
+            confidence: isNoisy ? 0.85 : 0.96,
+            needs_manual_selection: false,
+          },
+        ],
+      },
       effective_type: "SIM",
       extraction_mode: mode,
       extractedText: rawText,
@@ -322,13 +410,13 @@ export function buildOfflineSampleOcrResult(
         licenseClass: "C",
         licenseNumber: "3242-7707-000031",
         fullName: "SANDRA ZULVIKAR SYAM",
-        placeOfBirth: "KENDARI",
+        placeOfBirth: "PALU",
         dateOfBirth: "1977-07-01",
-        address: "JL. LAUTE NO. 92, KENDARI",
+        address: "JL. SAM RATULANGI NO. 42, PALU",
         expiryDate: "2028-06-16",
         warnings: isNoisy
           ? [
-              `Levenshtein Recovery: '8ERLAKU HING6A' -> 'BERLAKU HINGGA' (Sim: ${simExp} >= 0.75).`,
+              `Dual-Metric Recovery: '8ERLAKU HING6A' -> 'BERLAKU HINGGA' (Sim: ${simExp} >= 0.75).`,
             ]
           : [],
       },
@@ -336,17 +424,10 @@ export function buildOfflineSampleOcrResult(
   }
 
   // STNK
-  const annualDue = addDaysToIso(
-    [
-      new Date().getFullYear(),
-      String(new Date().getMonth() + 1).padStart(2, "0"),
-      String(new Date().getDate()).padStart(2, "0"),
-    ].join("-"),
-    20
-  );
+  const annualDue = addDaysToIso(todayIso, 20);
   const rawText = isNoisy
-    ? `SURAT TANDA NOMOR KENDARAAN BERMOTOR\nN0M0R REGISTRAS1 : DT 4589 XY\nNAMA PEM1L1K : SANDRA ZULVIKAR SYAM\nJATUH TEMP0 PAJAK : ${annualDue}\nM4SA 8ERL4KU : 20-O8-2O29`
-    : `SURAT TANDA NOMOR KENDARAAN BERMOTOR\nNOMOR REGISTRASI : DT 4589 XY\nNAMA PEMILIK : SANDRA ZULVIKAR SYAM\nMERK / TYPE : HONDA / VARIO 160 CBS\nJATUH TEMPO PAJAK : ${annualDue}\nBERLAKU SAMPAI : 20-08-2029`;
+    ? `SURAT TANDA NOMOR KENDARAAN BERMOTOR\nN0M0R REGISTRAS1 : DN 4589 XY\nNAMA PEM1L1K : SANDRA ZULVIKAR SYAM\nJATUH TEMP0 PAJAK : ${annualDue}\nM4SA 8ERL4KU : 20-O8-2O29`
+    : `SURAT TANDA NOMOR KENDARAAN BERMOTOR\nNOMOR REGISTRASI : DN 4589 XY\nNAMA PEMILIK : SANDRA ZULVIKAR SYAM\nMERK / TYPE : HONDA / VARIO 160 CBS\nJATUH TEMPO PAJAK : ${annualDue}\nBERLAKU SAMPAI : 20-08-2029`;
 
   if (isNoisy && !isHybrid) {
     return {
@@ -355,6 +436,12 @@ export function buildOfflineSampleOcrResult(
         predicted_type: "STNK",
         confidence_score: 0.79,
         needs_manual_selection: false,
+      },
+      date_role_classification: {
+        overall_confidence: 0.64,
+        needs_manual_selection: true,
+        threshold: 0.7,
+        candidates: [],
       },
       effective_type: "STNK",
       extraction_mode: mode,
@@ -380,12 +467,37 @@ export function buildOfflineSampleOcrResult(
       confidence_score: isNoisy ? 0.87 : 0.99,
       needs_manual_selection: false,
     },
+    date_role_classification: {
+      overall_confidence: isNoisy ? 0.86 : 0.97,
+      needs_manual_selection: false,
+      threshold: 0.7,
+      candidates: [
+        {
+          raw_token: annualDue,
+          iso_date: annualDue,
+          line_index: 4,
+          context_line: `JATUH TEMPO PAJAK : ${annualDue}`,
+          predicted_role: "STNK_PKB_ANNUAL",
+          confidence: 0.94,
+          needs_manual_selection: false,
+        },
+        {
+          raw_token: "20-08-2029",
+          iso_date: "2029-08-20",
+          line_index: 5,
+          context_line: "BERLAKU SAMPAI : 20-08-2029",
+          predicted_role: "FIVE_YEAR_EXPIRY",
+          confidence: isNoisy ? 0.86 : 0.97,
+          needs_manual_selection: false,
+        },
+      ],
+    },
     effective_type: "STNK",
     extraction_mode: mode,
     extractedText: rawText,
     extractedData: {
       documentType: "STNK",
-      plateNumber: "DT 4589 XY",
+      plateNumber: "DN 4589 XY",
       ownerName: "SANDRA ZULVIKAR SYAM",
       brandType: "HONDA / VARIO 160 CBS",
       frameNumber: "MH1KF0112RK123456",
@@ -394,7 +506,7 @@ export function buildOfflineSampleOcrResult(
       expiryDate: "2029-08-20",
       warnings: isNoisy
         ? [
-            `Levenshtein Recovery: 'N0M0R REGISTRAS1' -> 'NOMOR REGISTRASI' (Sim: ${simReg} >= 0.75).`,
+            `Dual-Metric Recovery: 'N0M0R REGISTRAS1' -> 'NOMOR REGISTRASI' (Sim: ${simReg} >= 0.75).`,
           ]
         : [],
     },

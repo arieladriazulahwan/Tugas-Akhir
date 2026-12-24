@@ -1,8 +1,14 @@
-export type DocumentCategory = "KTP" | "SIM" | "STNK";
+export type DocumentCategory = "SIM" | "STNK" | "PBB";
 
 export type DocumentStatus = "Aktif" | "Segera Jatuh Tempo" | "Kedaluwarsa";
 
 export type ExtractionMode = "HYBRID" | "BASELINE_NORM" | "BASELINE";
+
+export type DateRoleClass =
+  | "PBB_ANNUAL_DUE"
+  | "STNK_PKB_ANNUAL"
+  | "FIVE_YEAR_EXPIRY"
+  | "NON_EXPIRY_DATE";
 
 export type ReminderType =
   | "BEFORE_EXPIRY"
@@ -65,9 +71,33 @@ export type OcrClassification = {
   scores?: Record<DocumentCategory, number>;
 };
 
+export type DateRoleCandidate = {
+  raw_token: string;
+  iso_date: string;
+  line_index: number;
+  context_line: string;
+  predicted_role: DateRoleClass;
+  confidence: number;
+  needs_manual_selection: boolean;
+};
+
+export type DateRoleClassification = {
+  overall_confidence: number;
+  needs_manual_selection: boolean;
+  threshold: number;
+  candidates: DateRoleCandidate[];
+  best_by_role?: Partial<Record<DateRoleClass, DateRoleCandidate>>;
+};
+
 export type OcrScanPayload = {
   originalName?: string;
-  classification: OcrClassification;
+  out_of_scope?: boolean;
+  rejected_reason?: string;
+  detected_lifetime_type?: string;
+  matched_markers?: string[];
+  rejection_message?: string;
+  classification: OcrClassification | null;
+  date_role_classification?: DateRoleClassification | null;
   effective_type: DocumentCategory | null;
   extraction_mode?: ExtractionMode;
   extractedText: string;

@@ -12,7 +12,7 @@ import Colors from "@/constants/Colors";
 import { useAppData } from "@/context/AppDataContext";
 import { getDocumentStatus } from "@/utils/documents";
 
-const categories = ["Semua", "KTP", "SIM", "STNK"] as const;
+const categories = ["Semua", "SIM", "STNK", "PBB"] as const;
 const statuses = [
   "Semua",
   "Aktif",
@@ -58,13 +58,13 @@ export default function DocumentsScreen() {
     <ScreenContainer refreshing={refreshing} onRefresh={onRefresh}>
       <Text style={styles.title}>Dokumen Saya</Text>
       <Text style={styles.subtitle}>
-        Cari dan pantau koleksi KTP-el, SIM, dan STNK tersimpan.
+        Cari dan pantau koleksi SIM, STNK, dan SPPT PBB-P2 tersimpan.
       </Text>
 
       <SearchInput
         value={query}
         onChangeText={setQuery}
-        placeholder="Cari nama, NIK, nomor SIM, atau plat"
+        placeholder="Cari nama, nomor SIM, plat, atau NOP PBB"
       />
 
       <Text style={styles.filterLabel}>Kategori Dokumen</Text>

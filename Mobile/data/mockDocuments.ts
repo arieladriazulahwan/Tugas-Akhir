@@ -12,19 +12,20 @@ function dateAfterDays(days: number): string {
 
 export const mockDocuments: DocumentRecord[] = [
   {
-    id: "demo-ktp",
-    category: "KTP",
-    title: "e-KTP Sandra Zulvikar",
-    owner: "SANDRA ZULVIKAR SYAM",
-    number: "7471010107770001",
-    issuedAt: "2015-08-20",
-    notes: "KTP-el berlaku seumur hidup sesuai UU No. 24 Tahun 2013.",
+    id: "demo-pbb",
+    category: "PBB",
+    title: "SPPT PBB Rumah Palu 2026",
+    owner: "ARIEL ADRIAZUL",
+    number: "72.71.010.001.001-0123.0",
+    issuedAt: "2026-02-10",
+    expiresAt: dateAfterDays(21), // H-21 agar tampil pada pantauan aktif <= 1 tahun
+    notes: "Letak Objek: JL. MOH. YAMIN NO. 15 PALU | Tahun Pajak: 2026 | Ketetapan: Rp 245.000",
     fields: {
-      NIK: "7471010107770001",
-      Nama: "SANDRA ZULVIKAR SYAM",
-      "Tempat lahir": "KENDARI",
-      "Tanggal lahir": "1977-07-01",
-      Alamat: "JL. LAUTE NO. 92, MANDONGA, KENDARI",
+      NOP: "72.71.010.001.001-0123.0",
+      "Tahun Pajak": "2026",
+      "Nama Wajib Pajak": "ARIEL ADRIAZUL",
+      "Letak Objek Pajak": "JL. MOH. YAMIN NO. 15, PALU",
+      "PBB Terhutang": "Rp 245.000",
     },
     versions: [],
   },
@@ -36,12 +37,12 @@ export const mockDocuments: DocumentRecord[] = [
     number: "3242-7707-000031",
     issuedAt: "2023-06-16",
     expiresAt: "2028-06-16",
-    notes: "Diperpanjang di Satpas Kendari. Golongan C (Roda Dua).",
+    notes: "Diperpanjang di Satpas Palu. Golongan C (Roda Dua).",
     fields: {
       "Nomor SIM": "3242-7707-000031",
       Nama: "SANDRA ZULVIKAR SYAM",
       Golongan: "C",
-      Alamat: "JL. LAUTE NO. 92, MANDONGA, KENDARI",
+      Alamat: "JL. SAM RATULANGI NO. 42, PALU",
     },
     versions: [
       {
@@ -61,13 +62,13 @@ export const mockDocuments: DocumentRecord[] = [
     category: "STNK",
     title: "STNK Honda Vario 160",
     owner: "SANDRA ZULVIKAR SYAM",
-    number: "DT 4589 XY",
+    number: "DN 4589 XY",
     issuedAt: "2024-08-20",
     annualTaxDue: dateAfterDays(6), // H-6 supaya tampil di countdown harian H-7 s.d. H-1!
     fiveYearDue: "2029-08-20",
-    notes: "Pajak tahunan PKB Samsat Kendari. Ganti plat 5 tahunan pada 2029.",
+    notes: "Pajak tahunan PKB Samsat Palu. Ganti plat 5 tahunan pada 2029.",
     fields: {
-      "Nomor polisi": "DT 4589 XY",
+      "Nomor polisi": "DN 4589 XY",
       "Nama pemilik": "SANDRA ZULVIKAR SYAM",
       "Merek / tipe": "HONDA / VARIO 160 CBS",
       "Nomor rangka": "MH1KF0112RK123456",

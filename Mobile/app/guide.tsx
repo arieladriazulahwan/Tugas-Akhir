@@ -7,12 +7,12 @@ import Colors from "@/constants/Colors";
 import { guideContent } from "@/data/mockGuides";
 import type { DocumentCategory } from "@/types/document";
 
-const categories: DocumentCategory[] = ["KTP", "SIM", "STNK"];
+const categories: DocumentCategory[] = ["SIM", "STNK", "PBB"];
 
 export default function GuideScreen() {
   const params = useLocalSearchParams<{ category?: string }>();
   const initialCategory: DocumentCategory =
-    params.category === "KTP" || params.category === "STNK"
+    params.category === "PBB" || params.category === "STNK"
       ? params.category
       : "SIM";
   const [category, setCategory] = useState<DocumentCategory>(initialCategory);
@@ -40,7 +40,7 @@ export default function GuideScreen() {
                 category === item && styles.tabTextSelected,
               ]}
             >
-              {item === "KTP" ? "KTP-el" : item}
+              {item === "PBB" ? "SPPT PBB" : item}
             </Text>
           </TouchableOpacity>
         ))}

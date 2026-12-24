@@ -1,101 +1,61 @@
-# Rancangan OCR dan Hybrid Information Extraction
-## Aplikasi Pengelolaan Dokumen dan Masa Berlaku
+# Rancangan OCR, Klasifikasi Peran Tanggal, dan Dual-Metric HIE
+## Aplikasi Pengelolaan Masa Berlaku SIM, STNK, dan PBB (PindaiMasa)
 
-## 1. Tujuan
+## 1. Tujuan & Cakupan Dokumen
 
-Rancangan ini menjelaskan proses pengenalan citra dokumen, klasifikasi jenis dokumen otomatis, pengenalan teks (OCR), dan ekstraksi informasi terstruktur pada aplikasi **PindaiMasa** untuk 3 jenis dokumen resmi Indonesia: **KTP-el, SIM, dan STNK**.
+Modul ini mengotomatiskan pembacaan teks foto dokumen (**SIM**, **STNK**, dan **SPPT PBB-P2**), memilah peran kandidat tanggal ke dalam empat kelas target, serta mengekstrak entitas kunci secara tahan derau (*noise-tolerant*) sebelum ditinjau oleh pengguna (*Human-in-the-Loop*).
 
-Tujuan utamanya adalah:
-1. Membantu pengguna menginput data dokumen secara praktis tanpa harus mengetik manual seluruh informasi.
-2. Memprediksi jenis dokumen secara otomatis berbasis pembobotan fitur teks dan pola hasil OCR tanpa mewajibkan pengguna memilih kategori terlebih dahulu.
-3. Menemukan tanggal kedaluwarsa atau masa berlaku untuk penjadwalan Event Reminder.
-4. Menerapkan prinsip *human-in-the-loop*: hasil ekstraksi wajib diperiksa dan dikonfirmasi pengguna sebelum disimpan ke basis data.
-
----
-
-## 2. Ruang Lingkup dan Target Entitas Dokumen
-
-Sistem mendukung 3 kategori dokumen identitas resmi Indonesia dengan target entitas ekstraksi sebagai berikut:
-
-| Jenis Dokumen | Karakteristik Masa Berlaku | Target Bidang yang Diekstrak |
+| Jenis Dokumen | Karakteristik Siklus | Entitas Sasaran HIE |
 |---|---|---|
-| **KTP-el** | Seumur Hidup (*Lifetime*); tidak ada tanggal kedaluwarsa tahunan. | NIK (16 digit), Nama Lengkap, Tempat & Tanggal Lahir, Jenis Kelamin, Alamat, Pekerjaan. |
-| **SIM** | Berlaku 5 tahun sejak tanggal penerbitan. | Golongan SIM (A, B, C, D), Nomor SIM (14 digit), Nama Pemilik, Tempat/Tgl Lahir, Alamat, Tanggal Kedaluwarsa. |
-| **STNK** | Siklus ganda: Pajak Tahunan (PKB 1 thn) & Ganti Plat (5 thn). | Nomor Registrasi (Plat Polisi), Nama Pemilik, Merk/Tipe Kendaraan, Tanggal Pajak Tahunan, Tanggal Masa Berlaku STNK (5 tahun). |
+| **SIM** | Berlaku 5 tahun (Perpol No. 5/2021). | Golongan SIM, Nomor SIM 14 digit, Nama, TTL, Alamat, Masa Berlaku 5 Tahunan (`FIVE_YEAR_EXPIRY`). |
+| **STNK** | Siklus ganda (UU No. 22/2009): PKB 1 Thn & Plat TNKB 5 Thn. | Nomor Registrasi/Plat, Nama Pemilik, Merek/Tipe, No. Rangka/Mesin, Pajak Tahunan PKB (`STNK_PKB_ANNUAL`, termasuk penurunan otomatis dari tanggal-bulan 5 thn bila SKPD tidak dipindai), Masa Berlaku 5 Thn (`FIVE_YEAR_EXPIRY`). |
+| **SPPT PBB-P2** | Jatuh tempo tahunan 1 kali/tahun (UU No. 1/2022 HKPD & PP 35/2023). | NOP 18 digit, Tahun Pajak, Nama Wajib Pajak, Letak Objek Pajak, PBB Terhutang, Tanggal Penetapan (`NON_EXPIRY_DATE`), Tanggal Jatuh Tempo (`PBB_ANNUAL_DUE`). |
+| **KTP-el *(Di Luar Cakupan)*** | Berlaku seumur hidup. | Terdeteksi via `detectLifetimeDocument()`, foto sementara langsung dihapus (*unlink*), dan sistem menampilkan pesan penolakan ramah tanpa jadwal reminder. |
 
 ---
 
-## 3. Komponen Teknologi
+## 2. Alur Pipeline Teknis
 
+```text
+Citra Masukan
+  └─► [1. Prapemrosesan Sharp]
+        auto-rotate EXIF -> resize lebar 2.400 px -> grayscale -> normalize -> sharpen -> border padding putih 30 px
+        └─► [2. Tesseract OCR Lokal (ind+eng) Multi-PSM Bertingkat]
+              Tahap 1: PSM.SPARSE_TEXT (11) -> bila belum memadai -> fallback PSM.SINGLE_BLOCK (6)
+              (+ unlink file citra sementara di blok finally)
+              └─► [3. Cek Dokumen Seumur Hidup (KTP-el / SEUMUR HIDUP)]
+                    ├─ Ya  -> Tolak ramah (out_of_scope: true), 0 jadwal reminder
+                    └─ Tidak -> [4. Klasifikasi Jenis & 4 Peran Tanggal (tau_c = 0.70)]
+                                  └─► [5. Dual-Metric HIE (tau_s = 0.75) + Penurunan PKB STNK]
+                                        └─► [6. Layar Tinjauan HITL + PII Masking sebelum simpan DB]
 ```
-Citra Masukan ──► [1. Preprocessing Sharp] ──► [2. Tesseract.js OCR (ind+eng)]
-                                                        │
-                                                        ▼ (Raw Text)
-                                             [3. Klasifikasi Fitur Teks OCR]
-                                                        │
-                      ┌─────────────────────────────────┴─────────────────────────────────┐
-                      ▼ (Confidence >= 0.70)                                              ▼ (Confidence < 0.70)
-              Auto-Selected Type                                                  Pilih Jenis Manual
-                      │                                                                   │
-                      └─────────────────────────────────┬─────────────────────────────────┘
-                                                        ▼
-                                             [4. HIE Engine Spesifik]
-                                     (Regex + Levenshtein Distance >= 0.75)
-                                          (Parser KTP-el / SIM / STNK)
-                                                        │
-                                                        ▼
-                                             [5. Form Review & Konfirmasi]
-```
-
-### 3.1 Prapemrosesan Citra (Image Preprocessing)
-Menggunakan library **Sharp** pada Node.js untuk membersihkan gangguan visual:
-- **Auto-rotate:** Memperbaiki orientasi gambar berdasarkan metadata EXIF.
-- **Resize:** Menstandarkan resolusi lebar maksimum 2000px agar efisien diproses OCR.
-- **Grayscale & Normalization:** Mengubah citra berwarna menjadi abu-abu dan merentangkan kontras histogram.
-- **Sharpen:** Mempertajam tepi karakter font untuk mempermudah deteksi glyph OCR.
-- **Pembersihan File Sementara:** File citra sementara langsung dihapus (*unlink*) setelah proses ekstraksi selesai demi keamanan data pribadi.
-
-### 3.2 Klasifikasi Dokumen Otomatis (Document Classification)
-- **Tujuan:** Mengenali kategori dokumen (KTP-el, SIM, atau STNK) secara otomatis dari teks mentah hasil OCR.
-- **Pendekatan Model:** Menggunakan pembobotan fitur kata kunci dan pola struktural hasil OCR (*Rule & Feature Weighting* sesuai Persamaan 2.1a & 2.1b), yang ringan dan tidak membutuhkan komputasi GPU berat.
-- **Ambang Batas Keyakinan (*Confidence Threshold*):**
-  - Jika $\text{Confidence Score} \ge 0.70$ (70%): Sistem mengelompokkan dokumen secara otomatis.
-  - Jika $\text{Confidence Score} < 0.70$: Sistem menandai peringatan dan meminta pengguna mengonfirmasi/memilih kategori secara manual di formulir review.
-
-### 3.3 Optical Character Recognition (OCR) & Direktori Model (`/OCR`)
-- Engine OCR menggunakan **Tesseract.js** yang dikonfigurasi untuk memuat traineddata bahasa Indonesia dan Inggris (`ind+eng`).
-- **Lokasi Model & Pelatihan:** Seluruh model OCR hasil latih diletakkan di direktori terpusat `/OCR` (`OCR/ind.traineddata`, `OCR/eng.traineddata`, dan subfolder `OCR/models/`).
-- **Integrasi Backend:** Backend (`ocr.service.ts`) mendeteksi model OCR secara dinamis melalui fungsi `getOcrLangPath()` dan variabel lingkungan `OCR_LANG_PATH=../OCR` sehingga model dapat dimuat secara offline dan cepat.
-- Output OCR berupa teks mentah (*raw text*) beserta koordinat baris jika diperlukan.
-
-### 3.4 Hybrid Information Extraction (HIE)
-HIE memadukan aturan pola (*Regular Expression*), pencocokan kemiripan label berbasis *Levenshtein Distance* ($\text{Similarity} \ge 0.75$), dan validasi kalender:
-
-1. **Aturan Pola (Rule-based Regex):**
-   - Format NIK (16 digit): `\b\d{16}\b`
-   - Format Nomor SIM (14 digit): `\b\d{4}-\d{4}-\d{6}\b`
-   - Format Nomor Polisi STNK: `\b[A-Z]{1,2}\s*\d{1,4}\s*[A-Z]{1,3}\b`
-   - Format Tanggal STNK Ganda: Tanggal Ketetapan Pajak PKB Tahunan vs Tanggal Masa Berlaku STNK 5 Tahun.
-   - Normalisasi Tanggal Multi-Format: Mengonversi `DD-MM-YYYY`, `DD/MM/YYYY`, `YYYY-MM-DD`, maupun format nama bulan dwibahasa (misal: `15 AUG 1990`, `15 AGS / AUG 2028`) ke standar ISO `YYYY-MM-DD`.
-
-2. **Pencocokan Label Berbasis *Levenshtein Distance* ($\ge 0.75$):**
-   - Pencocokan label seperti `NAMA`, `TEMPAT/TGL LAHIR`, `BERLAKU HINGGA`, `NOMOR REGISTRASI`, `NAMA PEMILIK`, `JATUH TEMPO PAJAK`, `BERLAKU SAMPAI` tetap berhasil meskipun mengalami derau salah baca karakter OCR (misal `"8ERLAKU HING6A"`, `"N0M0R REGISTRAS1"`).
-   - Mengatasi salah baca karakter OCR tipikal pada digit angka (misal: huruf `O` terbaca `0`, `I` terbaca `1`, `B` terbaca `8`, `S` terbaca `5`).
-   - Menyediakan opsi mode `"HYBRID"` vs `"BASELINE"` (*Regex* murni) untuk pengujian komparatif Bab IV.
-
-3. **Penyelarasan & Konfirmasi Pengguna:**
-   - Menyertakan array `warnings` jika tanggal masa berlaku dideteksi tanpa label eksplisit atau format nomor kurang meyakinkan.
-   - Hasil ekstraksi tidak pernah disimpan secara diam-diam; pengguna wajib memeriksa form review sebelum data masuk ke database.
 
 ---
 
-## 4. Catatan Penyusunan Dataset dan Evaluasi
+## 3. Rumus Matematis Utama (Sesuai Bab II Proposal Revisi)
 
-1. **Pengumpulan Dataset:**
-   - Dataset gambar KTP-el, SIM, dan STNK harus mewakili kondisi riil (variasi pencahayaan, kemiringan sudut wajar, dan resolusi kamera ponsel).
-   - Hak cipta dan perlindungan privasi harus dijaga (dokumen asli peserta penelitian harus disamarkan/disensor datanya atau menggunakan spesimen dummy resmi).
-2. **Pemisahan Data (Split Data):**
-   - Data pelatihan (*train*), validasi (*val*), dan pengujian (*test*) harus berasal dari dokumen yang berbeda secara independen. Tidak boleh memasukkan foto dokumen yang sama (walau beda sudut foto) ke dalam data latih dan data uji untuk menghindari bias (*data leakage*).
-3. **Metrik Evaluasi Penelitian:**
-   - **Klasifikasi Dokumen:** Accuracy, Precision, Recall, F1-Score, dan Confusion Matrix untuk 3 kelas (KTP-el, SIM, STNK).
-   - **Ekstraksi Informasi (HIE):** Exact-Match Accuracy untuk setiap field data dibandingkan terhadap ground truth.
+1. **Klasifikasi 4 Peran Tanggal (Persamaan 1):**
+   $$\text{Confidence} = \min(0{,}99;\; \alpha + \beta \times \text{TopScore} + \gamma \times (\text{TopScore} - \text{SecondScore}))$$
+   - Empat kelas target: `PBB_ANNUAL_DUE`, `STNK_PKB_ANNUAL`, `FIVE_YEAR_EXPIRY`, dan `NON_EXPIRY_DATE`.
+   - Jika $\text{Confidence} < \tau_c$ ($0{,}70$), sistem mengaktifkan flag *Human-in-the-Loop* agar pengguna mengonfirmasi atau memilih peran tanggal secara manual.
+
+2. **Kemiripan Dual-Metric HIE (Persamaan 2–4):**
+   $$\text{Similarity}_{\text{dual}}(a, b) = \max\left(\text{Similarity}_{\text{global}}(a, b),\; \max_{s \subseteq b,\; |s| = |a|} \left[1 - \frac{\text{lev}(a, s)}{|a|}\right]\right)$$
+   - Ambang batas kemiripan $\tau_s = 0{,}75$ (untuk $|a| \ge 4$).
+   - Dilengkapi normalisasi huruf mirip angka (`O->0`, `I/l->1`, `Z->2`, `S->5`, `G->6`, `B->8`), konteks lintas baris (*cross-line value lookup*), dan pola Regex dokumen.
+
+3. **PII Masking & Penghapusan Citra:**
+   - Foto sementara unggahan & hasil prapemrosesan Sharp langsung dihapus via `fs.unlink`.
+   - Teks mentah disamarkan atribut sensitifnya (`redactSensitiveRawText`: NIK 16 digit, No. SIM, NOP 18 digit, alamat) sebelum disimpan ke `extraction_results.raw_text`.
+
+---
+
+## 4. Desain Dataset & Studi Ablasi (Bab III / IV)
+
+- **Korpus Penelitian:** **150 dokumen contoh simulasi** ber-watermark `SPESIMEN RISET` (**50 SIM**, **50 STNK**, **50 SPPT PBB**) pada **4 variasi kondisi** (*Baik*, *Buram*, *Gelap/Redup*, *Miring*) = **600 citra utuh** di `/OCR/dataset`.
+- **Source-Document Split (50% / 10% / 40%):** `75` dokumen latih (`300` citra), `15` dokumen validasi (`60` citra), dan `60` dokumen uji independen (`240` citra uji).
+- **Studi Ablasi 3 Skema & Uji McNemar (`evaluate-bab4.ts`):**
+  1. `BASELINE`: Pencocokan Regex eksak murni.
+  2. `BASELINE_NORM`: Regex + normalisasi karakter mirip angka (`O->0`, `I->1`, `Z->2`, `S->5`, `G->6`, `B->8`).
+  3. `HYBRID`: Metode lengkap *Dual-Metric* (*Levenshtein* + *Partial Substring Alignment*) + konteks lintas baris + normalisasi angka + Regex + klasifikasi peran tanggal + penurunan PKB tahunan STNK.
+  - Dievaluasi dengan **Precision**, **Recall**, **F1-Score**, **Exact-Match Accuracy**, **Latency (ms)**, dan **Uji Statistik McNemar** ($\chi^2 > 3{,}841$, $p < 0{,}05$).

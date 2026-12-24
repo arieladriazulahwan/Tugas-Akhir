@@ -4,18 +4,22 @@ import {
 } from "mysql2/promise";
 import { pool } from "../db";
 
-// Jadwal sebelum kedaluwarsa (SIM & STNK):
+// Jadwal pengingat aktif berjarak maksimal 1 tahun (<= 365 hari):
 // - Peringatan awal: H-30 dan H-14
-// - Peringatan intensif harian minggu terakhir: H-7, H-6, H-5, H-4, H-3, H-2, H-1, dan Hari-H (H-0)
+// - Hitung mundur harian minggu terakhir: H-7, H-6, H-5, H-4, H-3, H-2, H-1, dan Hari-H (H-0)
+// - Peringatan pasca-kedaluwarsa: harian H+1..H+7 serta mingguan apabila belum diperbarui
 const DEFAULT_BEFORE_EXPIRY_DAYS = [30, 14, 7, 6, 5, 4, 3, 2, 1, 0];
 const DAILY_AFTER_EXPIRY_DAYS = 7;
 const WEEKLY_REMINDER_LIMIT = 52;
+export const ACTIVE_REMINDER_WINDOW_DAYS = 365;
 
-export type DocumentType = "SIM" | "KTP" | "STNK";
+export type DocumentType = "SIM" | "STNK" | "PBB";
 
 export interface ReminderOptions {
   documentType?: DocumentType;
   annualDueDate?: string | null;
+  referenceDate?: Date;
+  activeWindowDays?: number;
 }
 
 export type ReminderType =
@@ -27,6 +31,8 @@ export type ReminderType =
 export interface ReminderSchedule {
   date: string;
   type: ReminderType;
+  daysFromTarget: number;
+  targetDate: string;
 }
 
 function parseDate(value: string): Date {
@@ -55,12 +61,18 @@ function addDays(date: Date, days: number): Date {
 
 function buildSchedule(
   targetDate: string,
-  reminderType: "EXPIRY" | "ANNUAL",
-  documentType: DocumentType = "SIM"
+  reminderMode: "EXPIRY" | "ANNUAL",
+  referenceDate?: Date,
+  activeWindowDays?: number
 ): ReminderSchedule[] {
   const target = parseDate(targetDate);
-  const today = new Date();
+  const today = referenceDate ? new Date(referenceDate) : new Date();
   today.setHours(0, 0, 0, 0);
+
+  const windowEnd =
+    activeWindowDays !== undefined
+      ? addDays(today, activeWindowDays)
+      : null;
 
   const schedules: ReminderSchedule[] = [];
 
@@ -70,14 +82,19 @@ function buildSchedule(
     if (date < today) {
       return;
     }
+    if (windowEnd && date > windowEnd) {
+      return;
+    }
 
     schedules.push({
       date: formatDate(date),
-      type: reminderType === "ANNUAL" ? "ANNUAL_DUE" : type,
+      type: reminderMode === "ANNUAL" ? "ANNUAL_DUE" : type,
+      daysFromTarget,
+      targetDate: formatDate(target),
     });
   }
 
-  // SIM & STNK menggunakan interval 30 hari, 14 hari, hitung mundur harian H-7..H-1, dan Hari-H (H-0)
+  // Tahap pra-kedaluwarsa & Hari-H: H-30, H-14, H-7..H-1, H-0
   for (const daysBefore of DEFAULT_BEFORE_EXPIRY_DAYS) {
     addReminder(
       -daysBefore,
@@ -85,26 +102,24 @@ function buildSchedule(
     );
   }
 
-  if (reminderType === "EXPIRY") {
-    // Setiap hari selama 7 hari setelah kedaluwarsa.
-    for (let day = 1; day <= DAILY_AFTER_EXPIRY_DAYS; day++) {
-      addReminder(day, "AFTER_EXPIRY");
-    }
+  // Tahap pasca-kedaluwarsa harian H+1..H+7
+  for (let day = 1; day <= DAILY_AFTER_EXPIRY_DAYS; day++) {
+    addReminder(day, "AFTER_EXPIRY");
+  }
 
-    // Setiap 7 hari setelah periode harian, sampai 52 minggu.
-    for (let week = 2; week <= WEEKLY_REMINDER_LIMIT; week++) {
-      addReminder(week * 7, "AFTER_EXPIRY");
-    }
+  // Peringatan mingguan setelah periode H+7 sampai 52 minggu (1 tahun)
+  for (let week = 2; week <= WEEKLY_REMINDER_LIMIT; week++) {
+    addReminder(week * 7, "AFTER_EXPIRY");
   }
 
   return schedules;
 }
 
 /**
- * Menghasilkan daftar jadwal pengingat siklus penuh untuk 3 jenis dokumen resmi:
- * - KTP-el: Seumur hidup (0 pengingat)
- * - SIM: Siklus 5 tahunan (BEFORE_EXPIRY, ON_EXPIRY, AFTER_EXPIRY)
+ * Menghasilkan daftar jadwal pengingat untuk 3 dokumen sasaran:
+ * - SIM: Siklus 5 tahunan (aktif dipantau pada fase <= 1 tahun terakhir)
  * - STNK: Siklus ganda 1 tahunan PKB (ANNUAL_DUE) + 5 tahunan Plat (EXPIRY)
+ * - PBB (SPPT PBB-P2): Siklus jatuh tempo tahunan 1 tahunan (EXPIRY)
  */
 export function generateDocumentReminderSchedules(
   expiryDate: string | null,
@@ -112,21 +127,30 @@ export function generateDocumentReminderSchedules(
 ): ReminderSchedule[] {
   const schedules: ReminderSchedule[] = [];
 
-  // KTP tidak memiliki pengingat kedaluwarsa rutin (seumur hidup).
-  if (options.documentType !== "KTP" && expiryDate) {
+  if (expiryDate) {
     schedules.push(
-      ...buildSchedule(expiryDate, "EXPIRY", options.documentType)
+      ...buildSchedule(
+        expiryDate,
+        "EXPIRY",
+        options.referenceDate,
+        options.activeWindowDays
+      )
     );
   }
 
-  // STNK mempunyai jadwal administrasi tahunan (PKB) tersendiri.
+  // STNK mempunyai jadwal kewajiban pajak tahunan (PKB) tersendiri.
   if (options.documentType === "STNK" && options.annualDueDate) {
     schedules.push(
-      ...buildSchedule(options.annualDueDate, "ANNUAL", "STNK")
+      ...buildSchedule(
+        options.annualDueDate,
+        "ANNUAL",
+        options.referenceDate,
+        options.activeWindowDays
+      )
     );
   }
 
-  return schedules;
+  return schedules.sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /**

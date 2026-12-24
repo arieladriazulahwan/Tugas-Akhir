@@ -13,12 +13,12 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS documents (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT UNSIGNED NOT NULL,
-    document_type ENUM('SIM', 'KTP', 'STNK') NOT NULL,
+    document_type ENUM('SIM', 'STNK', 'PBB') NOT NULL,
     document_number VARCHAR(100) NULL,
     document_name VARCHAR(150) NOT NULL,
     holder_name VARCHAR(150) NULL,
     issue_date DATE NULL,
-    expiry_date DATE NULL,
+    expiry_date DATE NOT NULL,
     annual_due_date DATE NULL,
     notes TEXT NULL,
     status ENUM('ACTIVE', 'EXPIRING', 'EXPIRED')
@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS extraction_results (
     raw_text LONGTEXT NULL,
     extracted_data JSON NULL,
     extraction_method VARCHAR(100) NULL,
-    confidence_score DECIMAL(5,2) NULL,
+    date_role_confidence DECIMAL(5,2) NULL,
     is_confirmed BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 

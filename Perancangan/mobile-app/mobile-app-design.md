@@ -1,94 +1,31 @@
 # Mobile App Design
-## Aplikasi Pengelolaan Dokumen dan Masa Berlaku
+## Aplikasi Pengelolaan Masa Berlaku SIM, STNK, dan PBB (PindaiMasa)
 
-## 1. Tujuan
+## 1. Tujuan & Cakupan
 
-Dokumen ini menjelaskan rancangan antarmuka, navigasi, dan alur interaksi aplikasi mobile Android **PindaiMasa** untuk mengelola 3 jenis dokumen resmi (**KTP-el, SIM, dan STNK**) menggunakan autentikasi akun, klasifikasi teks otomatis, OCR Tesseract, Hybrid Information Extraction (HIE), dan Event Reminder.
+Aplikasi mobile Android **PindaiMasa** mengelola masa berlaku tiga dokumen resmi bermasa berlaku di Indonesia (**SIM, STNK, dan SPPT PBB-P2**) dengan autentikasi akun JWT, prapemrosesan citra, pembacaan OCR, klasifikasi peran tanggal kontekstual, Dual-Metric HIE, dan Event Reminder jarak aktif $\le 1$ tahun. Apabila pengguna memindai KTP-el (berlaku seumur hidup), aplikasi menampilkan pesan penolakan ramah setelah server menghapus berkas foto sementara secara otomatis.
 
 ---
 
-## 2. Platform dan Teknologi
+## 2. Arsitektur Klien (`Mobile/`)
 
-| Komponen | Spesifikasi Terpilih |
+| Komponen | Implementasi Aktual |
 |---|---|
-| **Platform Target** | Android |
-| **Framework Mobile** | React Native (Expo / Bare CLI) + TypeScript |
-| **Penyimpanan Token Sesi** | SecureStore / EncryptedSharedPreferences (bukan AsyncStorage biasa) |
-| **Penanganan Kamera & Galeri** | `expo-camera` / `react-native-image-picker` |
-| **Komunikasi Jaringan** | Axios / Fetch API ke Express Backend via HTTPS/HTTP |
-| **Notifikasi Perangkat** | Android Local Notification / WorkManager / AlarmManager |
+| **Framework & Bahasa** | React Native (Expo Router) + TypeScript |
+| **Penyimpanan Token Aman** | `expo-secure-store` pada Android/iOS (web memakai `localStorage`) |
+| **Kamera & Galeri** | `expo-image-picker` (`scan.tsx`) |
+| **Tinjauan Human-in-the-Loop** | `ocr-review.tsx` — menampilkan skor keyakinan dokumen & peran tanggal ($\tau_c = 0.70$) serta form koreksi manual |
+| **Notifikasi Perangkat** | `expo-notifications` (`services/notifications.ts` native Android/iOS; `notifications.web.ts` untuk pratinjau Web tanpa warning listener) |
 
 ---
 
-## 3. Struktur Navigasi & Alur Pengguna
+## 3. Struktur Layar Utama
 
-```text
-PindaiMasa Mobile App
-├── 1. Layar Autentikasi
-│   ├── Login Akun (Email & Password)
-│   └── Registrasi Akun Baru
-│
-├── 2. Layar Utama (Bottom Tab Navigation)
-│   ├── [Tab 1] Beranda (Dashboard)
-│   │   ├── Ringkasan Metrik (Total, Aktif, Segera Habis, Expired)
-│   │   ├── Kartu Dokumen Kritis Mendekati Jatuh Tempo
-│   │   └── Akses Cepat Tombol Pindai & Input Manual
-│   │
-│   ├── [Tab 2] Dokumen
-│   │   ├── Filter Kategori (Semua, KTP-el, SIM, STNK)
-│   │   ├── Pencarian Berdasarkan Nama / Nomor Dokumen
-│   │   ├── Kartu Dokumen dengan Status Badge
-│   │   └── Rincian Detail Dokumen (Info, Riwayat Versi, Pengingat)
-│   │
-│   ├── [Tab 3] Tambah Dokumen (Pusat Aksi)
-│   │   ├── Pilihan A: Pindai Kamera Langsung / Ambil dari Galeri
-│   │   │   ├── Pratinjau Citra & Opsi Foto Ulang (Retake)
-│   │   │   ├── Loading Indikator OCR & Klasifikasi
-│   │   │   ├── Hasil Prediksi Klasifikasi Dokumen
-│   │   │   └── Formulir Review & Koreksi Hasil Ekstraksi
-│   │   └── Pilihan B: Input Manual (Formulir Lengkap 3 Kategori)
-│   │
-│   ├── [Tab 4] Pengingat (Event Reminder)
-│   │   ├── Tab Jadwal Akan Datang (Pending)
-│   │   ├── Tab Jadwal Telah Lewat / Diproses (Sent)
-│   │   └── Rincian Jadwal Jatuh Tempo Terkait Dokumen
-│   │
-│   └── [Tab 5] Panduan & Profil
-│       ├── Panduan Resmi KTP-el (Dukcapil / IKD)
-│       ├── Panduan Resmi Perpanjangan SIM (Satpas, SIM Keliling, SINAR)
-│       ├── Panduan Resmi Pajak & STNK (Samsat & SIGNAL)
-│       └── Tombol Logout Akun (Pembersihan Token Sesi Aman)
-```
-
----
-
-## 4. Alur Layar Pemindaian (Scan Flow)
-
-```
-[Pilih Kamera / Galeri]
-          │
-          ▼
-[Pratinjau Citra] ──► [Foto Ulang jika Buram / Gelap]
-          │ (Kirim ke /api/ocr)
-          ▼
-[Hasil Klasifikasi Jenis Dokumen]
-  ├── Bila Confidence >= 70%: Otomatis terpilih (KTP / SIM / STNK)
-  └── Bila Confidence < 70%: Tampilkan peringatan & minta user memilih kategori
-          │
-          ▼
-[Formulir Review Hasil HIE]
-  ├── Kolom yang berhasil diekstrak otomatis terisi
-  ├── Kolom yang ragu/kosong ditandai highlight warning
-  └── Pengguna dapat mengoreksi data sebelum klik Simpan
-          │
-          ▼
-[Simpan ke Database & Aktifkan Event Reminder]
-```
-
----
-
-## 5. Keamanan & Penanganan Sesi Perangkat
-
-1. **Penyimpanan Kredensial:** Token JWT disimpan dalam penyimpanan aman terenkripsi bawaan OS Android (*Keystore backed SecureStore*), bukan teks biasa, untuk mencegah pencurian token saat ponsel di-root.
-2. **Isolasi Log:** Nomor identitas sensitif (seperti NIK, nomor SIM, dan nomor polisi STNK) serta kata sandi tidak boleh dicetak pada console log perangkat produksi.
-3. **Pembersihan Cache Gambar:** Citra pratinjau yang tersimpan di direktori cache ponsel harus dibersihkan secara berkala setelah proses pemindaian selesai.
+- **`login.tsx` / `register.tsx`**: Autentikasi akun JWT, konfigurasi URL server backend, serta *Mode Demo Lokal*.
+- **`(tabs)/index.tsx`**: Dasbor ringkasan status (Total SIM/STNK/PBB, Aktif Aman, Segera Jatuh Tempo $\le 30$ hari, Kedaluwarsa) dan pengingat terdekat.
+- **`(tabs)/documents.tsx`**: Pencarian, filter kategori (**Semua, SIM, STNK, PBB**), dan filter status masa berlaku.
+- **`scan.tsx`**: Pemindaian kamera/galeri, pemilih skema uji (`HYBRID`, `BASELINE_NORM`, `BASELINE`), penanganan penolakan ramah KTP-el (`out_of_scope: true`), serta sampel evaluasi cepat (termasuk sampel uji KTP seumur hidup).
+- **`ocr-review.tsx`**: Form verifikasi HITL yang menampilkan skor klasifikasi dokumen, skor klasifikasi peran tanggal (`date_role_confidence`), peringatan, dan opsi koreksi sebelum simpan.
+- **`add-manual.tsx`**: Formulir input manual untuk **SIM**, **STNK** (siklus ganda PKB + Plat 5 thn), dan **SPPT PBB** (NOP 18 digit + jatuh tempo tahunan).
+- **`document-detail/[id].tsx`**: Detail informasi, edit perpanjangan, jadwal Event Reminder terkait, serta *Audit Trail* (`document_versions`).
+- **`(tabs)/reminders.tsx`**, **`(tabs)/profile.tsx`**, dan **`guide.tsx`**: Manajemen jadwal pengingat, preferensi skema HIE, uji notifikasi, serta panduan resmi pengurusan **SIM** (Korlantas/SINAR), **STNK** (Samsat/SIGNAL), dan **SPPT PBB-P2** (Bapenda/HKPD).

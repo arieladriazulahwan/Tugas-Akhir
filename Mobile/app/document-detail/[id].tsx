@@ -122,11 +122,9 @@ export default function DocumentDetailScreen() {
       setEditError("Format tanggal terbit harus YYYY-MM-DD.");
       return;
     }
-    if (doc.category !== "KTP") {
-      if (!expiryDate.trim() || !isValidIsoDate(expiryDate.trim())) {
-        setEditError("Tanggal masa berlaku wajib diisi (format YYYY-MM-DD).");
-        return;
-      }
+    if (!expiryDate.trim() || !isValidIsoDate(expiryDate.trim())) {
+      setEditError("Tanggal masa berlaku / jatuh tempo wajib diisi (format YYYY-MM-DD).");
+      return;
     }
     if (
       doc.category === "STNK" &&
@@ -145,7 +143,7 @@ export default function DocumentDetailScreen() {
         document_number: docNumber.trim() || null,
         holder_name: holderName.trim() || null,
         issue_date: issueDate.trim() || null,
-        expiry_date: doc.category === "KTP" ? null : expiryDate.trim(),
+        expiry_date: expiryDate.trim(),
         annual_due_date:
           doc.category === "STNK" ? annualDueDate.trim() || null : null,
         notes: notes.trim() || null,
@@ -206,8 +204,8 @@ export default function DocumentDetailScreen() {
         <View style={styles.categoryIcon}>
           <Ionicons
             name={
-              doc.category === "KTP"
-                ? "person-outline"
+              doc.category === "PBB"
+                ? "home-outline"
                 : doc.category === "SIM"
                 ? "car-outline"
                 : "document-text-outline"
@@ -218,7 +216,7 @@ export default function DocumentDetailScreen() {
         </View>
         <View style={styles.summaryCopy}>
           <Text style={styles.category}>
-            {doc.category === "KTP" ? "KTP Elektronik (KTP-el)" : doc.category}
+            {doc.category === "PBB" ? "SPPT PBB-P2 (Tahunan)" : doc.category}
           </Text>
           <Text style={styles.number}>
             {doc.number || "Nomor dokumen belum diisi"}
@@ -266,19 +264,19 @@ export default function DocumentDetailScreen() {
             />
           ) : null}
 
-          {doc.category !== "KTP" ? (
-            <FormField
-              label={
-                doc.category === "STNK"
-                  ? "Masa Berlaku Plat (5 Tahunan) *"
-                  : "Tanggal Kedaluwarsa SIM *"
-              }
-              value={expiryDate}
-              onChangeText={setExpiryDate}
-              placeholder="YYYY-MM-DD"
-              autoCapitalize="none"
-            />
-          ) : null}
+          <FormField
+            label={
+              doc.category === "STNK"
+                ? "Masa Berlaku Plat (5 Tahunan) *"
+                : doc.category === "PBB"
+                ? "Tanggal Jatuh Tempo SPPT PBB *"
+                : "Tanggal Kedaluwarsa SIM *"
+            }
+            value={expiryDate}
+            onChangeText={setExpiryDate}
+            placeholder="YYYY-MM-DD"
+            autoCapitalize="none"
+          />
 
           <FormField
             label="Catatan"
@@ -312,12 +310,7 @@ export default function DocumentDetailScreen() {
             label="Tanggal Terbit"
             value={doc.issuedAt ? formatDate(doc.issuedAt) : "-"}
           />
-          {doc.category === "KTP" ? (
-            <InfoRow
-              label="Masa Berlaku"
-              value="Seumur Hidup (UU No. 24 Tahun 2013)"
-            />
-          ) : doc.category === "STNK" ? (
+          {doc.category === "STNK" ? (
             <>
               <InfoRow
                 label="Pajak Tahunan (PKB)"
@@ -328,9 +321,14 @@ export default function DocumentDetailScreen() {
                 value={formatDate(doc.fiveYearDue)}
               />
             </>
+          ) : doc.category === "PBB" ? (
+            <InfoRow
+              label="Jatuh Tempo SPPT PBB (1 Thn)"
+              value={formatDate(doc.expiresAt)}
+            />
           ) : (
             <InfoRow
-              label="Tanggal Kedaluwarsa"
+              label="Tanggal Kedaluwarsa (5 Thn)"
               value={formatDate(doc.expiresAt)}
             />
           )}
@@ -348,21 +346,9 @@ export default function DocumentDetailScreen() {
       ) : null}
 
       <Text style={styles.section}>
-        Jadwal Event Reminder ({doc.category === "KTP" ? 0 : docReminders.length})
+        Jadwal Event Reminder ({docReminders.length})
       </Text>
-      {doc.category === "KTP" ? (
-        <View style={styles.reminderEmpty}>
-          <Ionicons
-            name="shield-checkmark-outline"
-            size={20}
-            color={Colors.primary}
-          />
-          <Text style={styles.reminderText}>
-            KTP-el berlaku seumur hidup sehingga sistem tidak membuat jadwal
-            pengingat kedaluwarsa.
-          </Text>
-        </View>
-      ) : docReminders.length === 0 ? (
+      {docReminders.length === 0 ? (
         <View style={styles.reminderEmpty}>
           <Ionicons
             name="notifications-off-outline"

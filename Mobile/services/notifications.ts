@@ -137,7 +137,7 @@ export async function triggerTestLocalNotification(
     : "PindaiMasa · Uji Notifikasi Berhasil";
   const body = nextReminder
     ? `${nextReminder.kind} — Jatuh tempo ${formatDate(nextReminder.dueDate)}.`
-    : "Sistem pengingat masa berlaku dokumen (SIM & STNK) aktif di perangkat Anda.";
+    : "Sistem pengingat masa berlaku dokumen (SIM, STNK, & SPPT PBB) aktif di perangkat Anda.";
 
   if (Platform.OS === "web") {
     const granted = await ensureNotificationPermissions();

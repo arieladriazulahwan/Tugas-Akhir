@@ -19,6 +19,7 @@ import { FORM_MAX_WIDTH } from "@/constants/Layout";
 import { useAppData } from "@/context/AppDataContext";
 import { setPendingScanSession } from "@/services/scanSession";
 import type { DocumentCategory, ExtractionMode } from "@/types/document";
+import type { OfflineSampleKey } from "@/utils/documents";
 
 type ScanCategoryHint = "AUTO" | DocumentCategory;
 
@@ -31,36 +32,32 @@ const HINT_OPTIONS: {
   {
     id: "AUTO",
     title: "Deteksi Otomatis",
-    desc: "Klasifikasi fitur teks OCR (≥70%)",
+    desc: "Klasifikasi & peran tanggal (≥70%)",
     icon: "sparkles-outline",
   },
-  { id: "KTP", title: "KTP-el", desc: "Identitas WNI", icon: "person-outline" },
-  { id: "SIM", title: "SIM", desc: "Izin mengemudi", icon: "car-outline" },
+  { id: "SIM", title: "SIM", desc: "Masa berlaku 5 tahun", icon: "car-outline" },
   {
     id: "STNK",
     title: "STNK",
-    desc: "Pajak & Plat kendaraan",
+    desc: "PKB 1 thn & Plat 5 thn",
     icon: "document-text-outline",
   },
+  { id: "PBB", title: "SPPT PBB", desc: "Jatuh tempo tahunan", icon: "home-outline" },
 ];
 
 const QUICK_SAMPLES: {
-  key:
-    | "KTP_CLEAN"
-    | "KTP_NOISY"
-    | "SIM_CLEAN"
-    | "SIM_NOISY"
-    | "STNK_CLEAN"
-    | "STNK_NOISY";
+  key: OfflineSampleKey;
   label: string;
   noisy?: boolean;
+  lifetime?: boolean;
 }[] = [
-  { key: "KTP_CLEAN", label: "KTP Bersih" },
-  { key: "KTP_NOISY", label: "KTP Berderau", noisy: true },
   { key: "SIM_CLEAN", label: "SIM Bersih" },
   { key: "SIM_NOISY", label: "SIM Berderau", noisy: true },
   { key: "STNK_CLEAN", label: "STNK Bersih" },
   { key: "STNK_NOISY", label: "STNK Berderau", noisy: true },
+  { key: "PBB_CLEAN", label: "SPPT PBB Bersih" },
+  { key: "PBB_NOISY", label: "SPPT PBB Berderau", noisy: true },
+  { key: "KTP_LIFETIME", label: "Uji KTP-el (Penolakan Seumur Hidup)", lifetime: true },
 ];
 
 export default function ScanScreen() {
@@ -162,6 +159,16 @@ export default function ScanScreen() {
         extractionMode,
       });
 
+      if (ocrPayload.out_of_scope) {
+        const politeMsg =
+          ocrPayload.rejection_message ||
+          "Dokumen KTP-el berlaku seumur hidup dan berada di luar cakupan pengingat masa berlaku rutin (hanya mendukung SIM, STNK, dan SPPT PBB). Foto sementara telah dihapus otomatis.";
+        setSelectedAsset(null);
+        setMessage(politeMsg);
+        Alert.alert("Dokumen Di Luar Cakupan Pengingat", politeMsg);
+        return;
+      }
+
       setPendingScanSession({
         payload: ocrPayload,
         imageUri: selectedAsset.uri,
@@ -180,6 +187,14 @@ export default function ScanScreen() {
 
   const handleQuickSample = (sampleKey: (typeof QUICK_SAMPLES)[number]["key"]) => {
     const samplePayload = runSampleOcr(sampleKey);
+    if (samplePayload.out_of_scope) {
+      const politeMsg =
+        samplePayload.rejection_message ||
+        "Dokumen KTP-el berlaku seumur hidup dan tidak memerlukan jadwal pengingat kedaluwarsa.";
+      setMessage(politeMsg);
+      Alert.alert("Penolakan Ramah (Seumur Hidup)", politeMsg);
+      return;
+    }
     setPendingScanSession({ payload: samplePayload });
     router.push("/ocr-review");
   };
@@ -313,7 +328,11 @@ export default function ScanScreen() {
             <TouchableOpacity
               key={s.key}
               onPress={() => handleQuickSample(s.key)}
-              style={[styles.sampleBtn, s.noisy && styles.sampleBtnNoisy]}
+              style={[
+                styles.sampleBtn,
+                s.noisy && styles.sampleBtnNoisy,
+                s.lifetime && styles.sampleBtnFull,
+              ]}
             >
               <Text
                 style={[
@@ -479,6 +498,11 @@ const styles = StyleSheet.create({
   sampleBtnNoisy: {
     borderColor: Colors.warning,
     backgroundColor: "#FFF9EE",
+  },
+  sampleBtnFull: {
+    width: "100%",
+    borderColor: "#CBD5E1",
+    backgroundColor: "#F8FAFC",
   },
   sampleBtnText: { color: Colors.text, fontSize: 12, fontWeight: "700" },
   sampleBtnTextNoisy: { color: "#92400E" },

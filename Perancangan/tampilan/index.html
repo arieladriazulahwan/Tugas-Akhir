@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PindaiMasa — Pengelolaan Dokumen & Event Reminder</title>
+  <title>PindaiMasa — Pengelolaan Masa Berlaku SIM, STNK &amp; PBB</title>
   <link rel="stylesheet" href="style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,7 +20,7 @@
     <!-- Desktop Title & Info Header (visible on larger screens) -->
     <div class="desktop-badge">
       <div class="badge-dot"></div>
-      <span>Prototipe Interaktif Tugas Akhir — PindaiMasa</span>
+      <span>Prototipe Interaktif Tugas Akhir — PindaiMasa (SIM, STNK &amp; PBB)</span>
     </div>
 
     <!-- Mobile Frame Device Simulation -->
@@ -65,13 +65,10 @@
               <h1 class="app-title">PindaiMasa</h1>
               <span class="app-tag">TA</span>
             </div>
-            <p class="app-subtitle">Pengelolaan Dokumen & Event Reminder</p>
+            <p class="app-subtitle">SIM, STNK &amp; SPPT PBB · Event Reminder ≤ 1 Thn</p>
           </div>
         </div>
         <div class="header-right">
-          <button class="auth-pill-btn" id="header-auth-btn" onclick="openAuthModal()" title="Login Akun JWT Backend">
-            <span id="header-auth-label">Masuk</span>
-          </button>
           <div class="api-status-badge" id="api-status" title="Status koneksi ke backend">
             <span class="status-dot offline"></span>
             <span class="status-text">Cek API...</span>
@@ -87,12 +84,12 @@
           <!-- Hero User Greeting Card -->
           <div class="hero-welcome-card">
             <div class="hero-text-wrap">
-              <div class="hero-date" id="hero-current-date">Kamis, 22 Oktober 2026</div>
-              <h2 class="hero-greeting">Halo, Sandra Z. 👋</h2>
-              <p class="hero-lead">Pantau masa berlaku 3 dokumen resmi Anda (KTP-el, SIM, STNK) secara tepat waktu.</p>
+              <div class="hero-date" id="hero-current-date">Kamis, 24 Desember 2026</div>
+              <h2 class="hero-greeting">Halo, Ariel Adriazul 👋</h2>
+              <p class="hero-lead">Pantau masa berlaku 3 dokumen sasaran Anda (SIM, STNK, dan SPPT PBB-P2) secara proaktif.</p>
             </div>
             <div class="hero-avatar">
-              <span>SZ</span>
+              <span>AA</span>
             </div>
           </div>
 
@@ -119,7 +116,7 @@
               </div>
               <div class="stat-label">Total Dokumen</div>
               <div class="stat-value" id="stat-total">0</div>
-              <div class="stat-meta">KTP, SIM, STNK</div>
+              <div class="stat-meta">SIM, STNK, SPPT PBB</div>
             </div>
 
             <div class="stat-card stat-active" data-filter="ACTIVE" onclick="setDocTypeFilter('ALL'); switchTab('documents')">
@@ -212,7 +209,7 @@
           <div class="section-title-wrap flex-between">
             <div>
               <h2 class="section-title">Koleksi Dokumen</h2>
-              <p class="section-desc">KTP-el, SIM, dan STNK terdaftar milik Anda</p>
+              <p class="section-desc">SIM, STNK, dan SPPT PBB-P2 terdaftar milik Anda</p>
             </div>
             <button class="btn btn-sm btn-primary" onclick="switchTab('add')">+ Tambah</button>
           </div>
@@ -224,7 +221,7 @@
                 <circle cx="11" cy="11" r="8"></circle>
                 <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
               </svg>
-              <input type="text" id="search-doc" placeholder="Cari NIK, plat nomor, nomor SIM, atau nama..." oninput="handleSearch()">
+              <input type="text" id="search-doc" placeholder="Cari NOP PBB, plat nomor, nomor SIM, atau nama..." oninput="handleSearch()">
               <button id="search-clear-btn" class="search-clear hidden" onclick="clearSearch()">&times;</button>
             </div>
 
@@ -233,14 +230,14 @@
                 <button class="pill active" data-type="ALL" onclick="setDocTypeFilter('ALL')">
                   Semua <span class="pill-count" id="count-all">0</span>
                 </button>
-                <button class="pill" data-type="KTP" onclick="setDocTypeFilter('KTP')">
-                  KTP-el <span class="pill-count" id="count-ktp">0</span>
-                </button>
                 <button class="pill" data-type="SIM" onclick="setDocTypeFilter('SIM')">
                   SIM <span class="pill-count" id="count-sim">0</span>
                 </button>
                 <button class="pill" data-type="STNK" onclick="setDocTypeFilter('STNK')">
                   STNK <span class="pill-count" id="count-stnk">0</span>
+                </button>
+                <button class="pill" data-type="PBB" onclick="setDocTypeFilter('PBB')">
+                  SPPT PBB <span class="pill-count" id="count-pbb">0</span>
                 </button>
               </div>
             </div>
@@ -261,7 +258,7 @@
         <section id="view-add" class="view-section">
           <div class="section-title-wrap">
             <h2 class="section-title">Tambah Dokumen</h2>
-            <p class="section-desc">Pindai foto cerdas (OCR & HIE) atau input manual</p>
+            <p class="section-desc">Pindai foto cerdas (Dual-Metric HIE) atau input manual</p>
           </div>
 
           <!-- Toggle Mode Pills -->
@@ -271,7 +268,7 @@
                 <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
                 <circle cx="12" cy="13" r="4"></circle>
               </svg>
-              Pindai Foto (OCR & HIE)
+              Pindai Foto (OCR &amp; HIE)
             </button>
             <button id="mode-manual-btn" class="mode-btn" onclick="setAddMode('manual')">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -294,7 +291,7 @@
                 </div>
                 <div class="mode-hie-switch">
                   <button id="btn-mode-hybrid" class="hie-chip active" onclick="setExtractionMode('HYBRID')">
-                    ✨ Hybrid (Levenshtein)
+                    ✨ Dual-Metric Hybrid
                   </button>
                   <button id="btn-mode-baseline" class="hie-chip" onclick="setExtractionMode('BASELINE')">
                     ⚠️ Baseline (Regex)
@@ -302,7 +299,7 @@
                 </div>
               </div>
               <p class="showcase-desc" id="hie-mode-desc">
-                Mode <strong>Hybrid</strong> memadukan Regex dan Levenshtein Distance (&ge;0.75) untuk menoleransi salah baca OCR pada label dan angka.
+                Mode <strong>Dual-Metric Hybrid</strong> memadukan Levenshtein, Partial Alignment (&ge;0.75), pemilah 4 peran tanggal, dan Regex.
               </p>
             </div>
 
@@ -317,7 +314,7 @@
                 </svg>
               </div>
               <h4>Unggah atau Bidik Foto Dokumen</h4>
-              <p>Mendukung format JPG, PNG (Maks 5MB)</p>
+              <p>Mendukung SIM, STNK &amp; SPPT PBB (JPG/PNG Maks 5MB)</p>
 
               <div class="btn-group-upload">
                 <button class="btn btn-outline btn-upload-trigger" onclick="document.getElementById('scan-file-input').click()">
@@ -331,17 +328,9 @@
               <!-- Quick Testing Sample Bar -->
               <div class="quick-sample-section">
                 <div class="sample-label-header">
-                  <span>⚡ Contoh Sampel Uji Cepat:</span>
+                  <span>⚡ Contoh Sampel Uji Cepat (Bab IV):</span>
                 </div>
                 <div class="sample-buttons-grid">
-                  <button class="sample-btn" onclick="loadSampleKtpNormal()">
-                    <span class="sample-icon">🪪</span>
-                    <span>KTP Bersih</span>
-                  </button>
-                  <button class="sample-btn sample-noisy" onclick="loadSampleKtpNoisy()" title="Uji ketahanan derau OCR">
-                    <span class="sample-icon">🪪</span>
-                    <span>KTP Berderau</span>
-                  </button>
                   <button class="sample-btn" onclick="loadSampleSimNormal()">
                     <span class="sample-icon">🚗</span>
                     <span>SIM Bersih</span>
@@ -358,38 +347,53 @@
                     <span class="sample-icon">🏍️</span>
                     <span>STNK Berderau</span>
                   </button>
+                  <button class="sample-btn" onclick="loadSamplePbbNormal()">
+                    <span class="sample-icon">🏠</span>
+                    <span>SPPT PBB Bersih</span>
+                  </button>
+                  <button class="sample-btn sample-noisy" onclick="loadSamplePbbNoisy()" title="Uji label terpotong & NOP berderau">
+                    <span class="sample-icon">🏠</span>
+                    <span>PBB Berderau</span>
+                  </button>
+                  <button class="sample-btn" style="grid-column: span 2;" onclick="loadSampleKtpReject()" title="Simulasi penolakan dokumen berlaku seumur hidup">
+                    <span class="sample-icon">🪪</span>
+                    <span>Uji KTP-el (Penolakan Seumur Hidup)</span>
+                  </button>
                 </div>
               </div>
 
               <div id="selected-file-info" class="selected-file-name hidden"></div>
             </div>
 
+            <!-- KTP Out-of-Scope Polite Rejection Banner -->
+            <div id="ktp-rejection-banner" class="hie-warnings hidden" style="margin-top: 12px;"></div>
+
             <!-- Pipeline Visual Processing Indicator -->
             <div id="ocr-loading" class="ocr-progress-wrap hidden">
               <div class="pipeline-steps">
                 <div class="step-item active" id="step-sharp">
                   <div class="step-circle">1</div>
-                  <span>Preprocessing Sharp</span>
+                  <span>Sharp 2400px+30px</span>
                 </div>
                 <div class="step-line active"></div>
                 <div class="step-item active" id="step-tesseract">
                   <div class="step-circle">2</div>
-                  <span>Tesseract OCR</span>
+                  <span>Multi-PSM OCR</span>
                 </div>
                 <div class="step-line active"></div>
                 <div class="step-item active" id="step-classify">
                   <div class="step-circle">3</div>
-                  <span>Klasifikasi Fitur</span>
+                  <span>4 Peran Tanggal</span>
                 </div>
                 <div class="step-line active"></div>
                 <div class="step-item active" id="step-hie">
                   <div class="step-circle">4</div>
-                  <span>HIE Levenshtein</span>
+                  <span>Dual-Metric HIE</span>
                 </div>
               </div>
               <div class="spinner-modern"></div>
               <div class="progress-text">Memproses Pipeline Ekstraksi Cerdas...</div>
-              <div class="progress-sub" id="ocr-loading-sub">Sharp Normalization & Tesseract.js (ind+eng) sedang berjalan</div>
+              <div class="progress-sub" id="ocr-loading-sub">Sharp (Border Padding 30px) &amp; Tesseract Multi-PSM sedang berjalan</div>
             </div>
 
             <!-- OCR & HIE Review Card -->
@@ -397,10 +401,10 @@
               <div class="review-header">
                 <div>
                   <div class="review-badge-row">
-                    <span class="badge badge-success" id="review-mode-badge">Ekstraksi HIE Selesai</span>
-                    <span class="confidence-pill" id="review-confidence-pill">Confidence: 99.2%</span>
+                    <span class="badge badge-success" id="review-mode-badge">Ekstraksi Dual-Metric HIE Selesai</span>
+                    <span class="confidence-pill" id="review-confidence-pill">Confidence: 98.5%</span>
                   </div>
-                  <h4 class="review-title">Hasil Prediksi & Ekstraksi Dokumen</h4>
+                  <h4 class="review-title">Hasil Prediksi &amp; Ekstraksi Dokumen</h4>
                 </div>
                 <button class="btn-icon-close" onclick="resetScanBox()">&times;</button>
               </div>
@@ -416,31 +420,31 @@
                   <div class="form-group">
                     <label for="conf-doc-type">Tipe Dokumen (Hasil Klasifikasi)</label>
                     <select id="conf-doc-type" required onchange="handleConfTypeChange(this.value)">
-                      <option value="KTP">KTP Elektronik (KTP-el)</option>
                       <option value="SIM">SIM (Surat Izin Mengemudi)</option>
                       <option value="STNK">STNK (Surat Tanda Nomor Kendaraan)</option>
+                      <option value="PBB">SPPT PBB-P2 (Pajak Bumi &amp; Bangunan)</option>
                     </select>
                   </div>
                   <div class="form-group">
                     <label for="conf-doc-name">Label Nama Dokumen</label>
-                    <input type="text" id="conf-doc-name" placeholder="Misal: KTP Sandra / SIM C Pribadi" required>
+                    <input type="text" id="conf-doc-name" placeholder="Misal: SIM C / STNK Vario / SPPT PBB 2026" required>
                   </div>
                 </div>
 
                 <div class="form-row">
                   <div class="form-group">
-                    <label for="conf-doc-number">Nomor Resmi (NIK / No. Registrasi)</label>
+                    <label for="conf-doc-number">Nomor Resmi (No. SIM / NRKB / NOP PBB)</label>
                     <input type="text" id="conf-doc-number" class="font-mono" placeholder="Nomor resmi dokumen">
                   </div>
                   <div class="form-group">
-                    <label for="conf-holder-name">Nama Pemilik / Pemegang</label>
+                    <label for="conf-holder-name">Nama Pemilik / Wajib Pajak</label>
                     <input type="text" id="conf-holder-name" placeholder="Nama lengkap pemilik" required>
                   </div>
                 </div>
 
                 <div class="form-row">
                   <div class="form-group">
-                    <label for="conf-issue-date">Tanggal Terbit</label>
+                    <label for="conf-issue-date">Tanggal Terbit / Penetapan</label>
                     <input type="date" id="conf-issue-date">
                   </div>
                   <div class="form-group" id="conf-annual-due-group" style="display: none;">
@@ -448,14 +452,14 @@
                     <input type="date" id="conf-annual-due-date">
                   </div>
                   <div class="form-group" id="conf-expiry-group">
-                    <label for="conf-expiry-date" id="conf-expiry-label">Tanggal Kedaluwarsa</label>
-                    <input type="date" id="conf-expiry-date">
+                    <label for="conf-expiry-date" id="conf-expiry-label">Tanggal Jatuh Tempo / Kedaluwarsa *</label>
+                    <input type="date" id="conf-expiry-date" required>
                   </div>
                 </div>
 
                 <div class="form-group">
-                  <label for="conf-notes">Rincian Tambahan / Alamat Hasil Ekstraksi</label>
-                  <textarea id="conf-notes" rows="2" placeholder="Catatan alamat, rincian kendaraan, atau lokasi penerbitan..."></textarea>
+                  <label for="conf-notes">Rincian Tambahan / Letak Objek Hasil Ekstraksi</label>
+                  <textarea id="conf-notes" rows="2" placeholder="Catatan alamat, letak objek pajak, nominal ketetapan, atau rincian kendaraan..."></textarea>
                 </div>
 
                 <div class="review-actions">
@@ -463,7 +467,7 @@
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                       <polyline points="20 6 9 17 4 12"></polyline>
                     </svg>
-                    Konfirmasi & Simpan Dokumen
+                    Konfirmasi &amp; Simpan Dokumen
                   </button>
                   <button type="button" class="btn btn-outline" onclick="resetScanBox()">Batal / Foto Ulang</button>
                 </div>
@@ -477,30 +481,30 @@
               <div class="form-group">
                 <label for="man-doc-type">Tipe Dokumen Resmi *</label>
                 <select id="man-doc-type" required onchange="handleTypeChange(this.value)">
-                  <option value="KTP">KTP Elektronik (KTP-el)</option>
                   <option value="SIM">Surat Izin Mengemudi (SIM)</option>
                   <option value="STNK">Surat Tanda Nomor Kendaraan (STNK)</option>
+                  <option value="PBB">SPPT Pajak Bumi &amp; Bangunan (PBB-P2)</option>
                 </select>
               </div>
 
               <div class="form-group">
                 <label for="man-doc-name">Nama Dokumen / Tampilan *</label>
-                <input type="text" id="man-doc-name" placeholder="Contoh: KTP Sandra / SIM C Motor" required>
+                <input type="text" id="man-doc-name" placeholder="Contoh: SIM C Motor / SPPT PBB Rumah 2026" required>
               </div>
 
               <div class="form-group">
-                <label for="man-doc-number">Nomor Dokumen (NIK / Plat STNK)</label>
-                <input type="text" id="man-doc-number" class="font-mono" placeholder="Contoh: 7471010107770001">
+                <label for="man-doc-number">Nomor Dokumen (No. SIM / Plat STNK / NOP 18 Digit)</label>
+                <input type="text" id="man-doc-number" class="font-mono" placeholder="Contoh: 72.71.010.001.001-0123.0">
               </div>
 
               <div class="form-group">
-                <label for="man-holder-name">Nama Pemegang Dokumen</label>
-                <input type="text" id="man-holder-name" placeholder="Contoh: Sandra Zulvikar Syam">
+                <label for="man-holder-name">Nama Pemegang / Wajib Pajak</label>
+                <input type="text" id="man-holder-name" placeholder="Contoh: Ariel Adriazul Ahwan">
               </div>
 
               <div class="form-row">
                 <div class="form-group">
-                  <label for="man-issue-date">Tanggal Terbit</label>
+                  <label for="man-issue-date">Tanggal Terbit / Penetapan</label>
                   <input type="date" id="man-issue-date">
                 </div>
                 <div class="form-group" id="man-annual-due-group" style="display: none;">
@@ -508,14 +512,14 @@
                   <input type="date" id="man-annual-due-date">
                 </div>
                 <div class="form-group" id="man-expiry-group">
-                  <label for="man-expiry-date" id="man-expiry-label">Tanggal Kedaluwarsa</label>
-                  <input type="date" id="man-expiry-date">
+                  <label for="man-expiry-date" id="man-expiry-label">Tanggal Jatuh Tempo / Kedaluwarsa *</label>
+                  <input type="date" id="man-expiry-date" required>
                 </div>
               </div>
 
               <div class="form-group">
                 <label for="man-notes">Catatan Tambahan</label>
-                <textarea id="man-notes" rows="3" placeholder="Informasi lokasi Satpas, Samsat, atau rincian kendaraan..."></textarea>
+                <textarea id="man-notes" rows="3" placeholder="Informasi lokasi Satpas, Samsat, atau letak objek pajak PBB..."></textarea>
               </div>
 
               <div class="form-actions">
@@ -530,7 +534,7 @@
         <section id="view-reminders" class="view-section">
           <div class="section-title-wrap">
             <h2 class="section-title">Jadwal Pengingat</h2>
-            <p class="section-desc">Siklus penuh: Pra (H-30, H-14), Harian (H-7 s.d. H-1), Hari-H (H-0), & Pasca (H+)</p>
+            <p class="section-desc">Jarak aktif ≤ 1 Tahun: H-30, H-14, harian H-7 s.d. H-1, Hari-H, &amp; Pasca H+</p>
           </div>
 
           <!-- Filter Status Reminder -->
@@ -549,32 +553,7 @@
         <section id="view-guides" class="view-section">
           <div class="section-title-wrap">
             <h2 class="section-title">Panduan Resmi Dokumen</h2>
-            <p class="section-desc">Prosedur dan persyaratan perpanjangan 3 dokumen resmi</p>
-          </div>
-
-          <!-- Accordion KTP -->
-          <div class="guide-card" onclick="toggleAccordion(this)">
-            <div class="guide-header">
-              <div class="guide-header-left">
-                <span class="guide-badge badge-ktp">KTP-el</span>
-                <span class="guide-institution">Ditjen Dukcapil Kemendagri</span>
-              </div>
-              <span class="accordion-chevron">▾</span>
-            </div>
-            <h3 class="guide-title">Ketentuan Masa Berlaku & Penggantian KTP-el</h3>
-            <div class="guide-body">
-              <p><strong>Masa Berlaku:</strong> Berdasarkan UU No. 24 Tahun 2013, KTP elektronik berlaku <strong>Seumur Hidup</strong> dan tidak memerlukan perpanjangan berkala.</p>
-              
-              <h4 class="guide-subheading">Kondisi Penggantian KTP Fisik:</h4>
-              <ul class="guide-list">
-                <li>KTP fisik rusak, patah, terkelupas, atau huruf/foto pudar.</li>
-                <li>KTP hilang (wajib melampirkan Surat Keterangan Kehilangan Polsek).</li>
-                <li>Perubahan elemen data kependudukan (status perkawinan, alamat, dll).</li>
-              </ul>
-
-              <h4 class="guide-subheading">Kanal Layanan Daring:</h4>
-              <p class="text-sm">Aplikasi <strong>IKD (Identitas Kependudukan Digital)</strong> Kemendagri atau Disdukcapil setempat. <em>Biaya: Rp 0,- (Gratis).</em></p>
-            </div>
+            <p class="section-desc">Prosedur dan regulasi perpanjangan SIM, STNK, dan SPPT PBB-P2</p>
           </div>
 
           <!-- Accordion SIM -->
@@ -582,24 +561,18 @@
             <div class="guide-header">
               <div class="guide-header-left">
                 <span class="guide-badge badge-sim">SIM</span>
-                <span class="guide-institution">Korlantas Polri</span>
+                <span class="guide-institution">Korlantas Polri (Perpol No. 5/2021)</span>
               </div>
               <span class="accordion-chevron">▾</span>
             </div>
-            <h3 class="guide-title">Persyaratan & Prosedur Perpanjangan SIM</h3>
+            <h3 class="guide-title">Persyaratan &amp; Prosedur Perpanjangan SIM (Siklus 5 Tahunan)</h3>
             <div class="guide-body">
-              <p><strong>Aturan Waktu:</strong> Lakukan perpanjangan 14 hingga 30 hari sebelum tanggal jatuh tempo. <strong>Jika terlambat 1 hari saja, SIM dinyatakan mati</strong> dan wajib ujian ulang teori & praktik.</p>
-              
-              <h4 class="guide-subheading">Syarat Dokumen:</h4>
+              <p><strong>Aturan Waktu:</strong> Perpanjangan dilakukan sebelum jatuh tempo. <strong>Terlambat 1 hari saja, SIM dinyatakan mati</strong> dan wajib ujian ulang teori &amp; praktik.</p>
+              <h4 class="guide-subheading">Syarat &amp; Kanal Layanan:</h4>
               <ul class="guide-list">
-                <li>e-KTP asli & fotokopi.</li>
-                <li>SIM lama yang masih berlaku.</li>
-                <li>Surat Keterangan Pemeriksaan Kesehatan Jasmani (via erikkes.id).</li>
-                <li>Surat Keterangan Uji Psikologi SIM (via app e-PPsi).</li>
+                <li>e-KTP asli &amp; fotokopi, SIM lama, Surat Sehat (e-Rikkes), serta Tes Psikologi (e-PPsi).</li>
+                <li>Satpas terdekat, Bus SIM Keliling, atau aplikasi <strong>Digital Korlantas (SINAR)</strong>.</li>
               </ul>
-
-              <h4 class="guide-subheading">Kanal Layanan:</h4>
-              <p class="text-sm">Satpas terdekat, Bus SIM Keliling, atau daring melalui aplikasi <strong>Digital Korlantas (SINAR)</strong>.</p>
             </div>
           </div>
 
@@ -608,16 +581,36 @@
             <div class="guide-header">
               <div class="guide-header-left">
                 <span class="guide-badge badge-stnk">STNK</span>
-                <span class="guide-institution">Samsat (Polri, Bapenda, Jasa Raharja)</span>
+                <span class="guide-institution">Samsat (UU No. 22/2009 Pasal 70 &amp; 74)</span>
               </div>
               <span class="accordion-chevron">▾</span>
             </div>
-            <h3 class="guide-title">Pengesahan Pajak Tahunan & Perpanjangan 5 Tahunan</h3>
+            <h3 class="guide-title">Pengesahan Pajak Tahunan &amp; Ganti Plat 5 Tahunan</h3>
             <div class="guide-body">
               <p><strong>Siklus Ganda STNK:</strong></p>
               <ul class="guide-list">
-                <li><strong>1. Pengesahan Tahunan PKB & SWDKLLJ:</strong> Bayar pajak tahunan sebelum jatuh tempo untuk menghindari denda. Bisa dilakukan via aplikasi <strong>SIGNAL (Samsat Digital Nasional)</strong>.</li>
-                <li><strong>2. Perpanjangan STNK 5 Tahunan (Ganti Plat TNKB):</strong> Wajib bawa kendaraan ke Samsat induk untuk Cek Fisik nomor rangka dan mesin.</li>
+                <li><strong>1. Pengesahan Tahunan PKB (1 Thn):</strong> Bayar PKB &amp; SWDKLLJ via aplikasi <strong>SIGNAL</strong> atau gerai Samsat sebelum jatuh tempo.</li>
+                <li><strong>2. Perpanjangan 5 Tahunan (Ganti Plat TNKB):</strong> Cek fisik rangka &amp; mesin di Samsat Induk dengan e-KTP, STNK, dan BPKB asli.</li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- Accordion SPPT PBB -->
+          <div class="guide-card open" onclick="toggleAccordion(this)">
+            <div class="guide-header">
+              <div class="guide-header-left">
+                <span class="guide-badge badge-pbb">SPPT PBB</span>
+                <span class="guide-institution">Bapenda Kab/Kota (UU No. 1/2022 HKPD)</span>
+              </div>
+              <span class="accordion-chevron">▾</span>
+            </div>
+            <h3 class="guide-title">Pembayaran Tahunan SPPT PBB-P2 &amp; Denda Keterlambatan</h3>
+            <div class="guide-body">
+              <p><strong>Aturan Pembayaran:</strong> Berdasarkan UU HKPD No. 1/2022 &amp; PP No. 35/2023, keterlambatan melewati tanggal jatuh tempo dikenakan sanksi bunga <strong>1% per bulan</strong> (maks. 24 bulan).</p>
+              <h4 class="guide-subheading">Langkah &amp; Kanal:</h4>
+              <ul class="guide-list">
+                <li>Siapkan <strong>NOP 18 digit</strong> pada lembar SPPT PBB tahun berjalan.</li>
+                <li>Bayar lewat Mobile Banking daerah/Himbara, QRIS, Pos Indonesia, atau loket Bapenda sebelum tanggal jatuh tempo.</li>
               </ul>
             </div>
           </div>
@@ -688,52 +681,6 @@
       </div>
       <div id="modal-body" class="modal-body">
         <!-- Injected via JavaScript -->
-      </div>
-    </div>
-  </div>
-
-  <!-- Auth Modal (JWT Login / Register) -->
-  <div id="auth-modal" class="modal-backdrop hidden" onclick="handleAuthBackdropClick(event)">
-    <div class="modal-card">
-      <div class="modal-drag-pill"></div>
-      <div class="modal-header">
-        <div>
-          <span class="modal-subtitle">Autentikasi Multi-User JWT</span>
-          <h3 id="auth-modal-title" class="modal-title">Masuk Akun PindaiMasa</h3>
-        </div>
-        <button class="btn-close" onclick="closeAuthModal()">&times;</button>
-      </div>
-      <div id="auth-modal-body" class="modal-body">
-        <div class="mode-toggle" style="margin-bottom: 10px;">
-          <button id="auth-tab-login" class="mode-btn active" onclick="switchAuthModalTab('login')">Masuk (Login)</button>
-          <button id="auth-tab-register" class="mode-btn" onclick="switchAuthModalTab('register')">Daftar Baru</button>
-        </div>
-
-        <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="form-styled">
-          <div class="form-group hidden" id="auth-name-group">
-            <label for="auth-name">Nama Lengkap</label>
-            <input type="text" id="auth-name" placeholder="Contoh: Budi Santoso">
-          </div>
-          <div class="form-group">
-            <label for="auth-email">Email *</label>
-            <input type="email" id="auth-email" placeholder="budi@example.com" required>
-          </div>
-          <div class="form-group">
-            <label for="auth-password">Kata Sandi *</label>
-            <input type="password" id="auth-password" placeholder="Minimal 6 karakter" required>
-          </div>
-          <div id="auth-error-box" class="hie-warnings hidden"></div>
-          <button type="submit" class="btn btn-primary" id="auth-submit-btn">Masuk & Sinkronkan Data</button>
-        </form>
-
-        <div class="version-history-box" style="margin-top: 12px;">
-          <div class="version-history-title">Isi Cepat Akun Uji Backend (Password123!):</div>
-          <div style="display: flex; gap: 8px;">
-            <button type="button" class="btn btn-sm btn-outline" style="flex: 1;" onclick="quickFillLogin('budi@example.com')">Akun Budi</button>
-            <button type="button" class="btn btn-sm btn-outline" style="flex: 1;" onclick="quickFillLogin('siti@example.com')">Akun Siti</button>
-          </div>
-        </div>
-        <button type="button" id="auth-logout-btn" class="btn btn-danger hidden" style="margin-top: 8px;" onclick="logoutUser()">Keluar dari Akun Saat Ini</button>
       </div>
     </div>
   </div>

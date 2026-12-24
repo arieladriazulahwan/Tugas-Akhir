@@ -2,11 +2,19 @@ import { Router, Request, Response } from "express";
 import multer from "multer";
 import path from "node:path";
 import fs from "node:fs/promises";
-import { recognizeDocumentText, SupportedDocumentType } from "../services/ocr.service";
-import { classifyDocumentText } from "../services/classification.service";
+import {
+  recognizeDocumentText,
+  SupportedDocumentType,
+} from "../services/ocr.service";
+import {
+  classifyDateRoles,
+  classifyDocumentText,
+  detectLifetimeDocument,
+} from "../services/classification.service";
 import {
   extractDocumentInformation,
   ExtractionMode,
+  redactSensitiveRawText,
 } from "../services/information-extraction.service";
 import { authenticateToken } from "../middlewares/auth.middleware";
 
@@ -71,19 +79,19 @@ router.post("/", (req: Request, res: Response) => {
     console.log("[OCR] Ukuran file:", req.file.size, "bytes");
 
     try {
-      // 1. Ambil opsi document_type manual jika pengguna menentukan jenis tertentu
       let manualType: SupportedDocumentType | null = null;
       if (req.body.document_type) {
         const candidate = String(req.body.document_type).trim().toUpperCase();
-        if (["SIM", "KTP", "STNK"].includes(candidate)) {
+        if (["SIM", "STNK", "PBB"].includes(candidate)) {
           manualType = candidate as SupportedDocumentType;
         }
       }
 
-      // Opsi mode ekstraksi untuk eksperimen studi ablasi Bab III & IV ("HYBRID" default, "BASELINE_NORM", atau "BASELINE")
       let extractionMode: ExtractionMode = "HYBRID";
       if (req.body.extraction_mode) {
-        const modeCandidate = String(req.body.extraction_mode).trim().toUpperCase();
+        const modeCandidate = String(req.body.extraction_mode)
+          .trim()
+          .toUpperCase();
         if (
           modeCandidate === "BASELINE" ||
           modeCandidate === "BASELINE_NORM" ||
@@ -93,17 +101,41 @@ router.post("/", (req: Request, res: Response) => {
         }
       }
 
-      // 2. Jalankan OCR Tesseract.js (menggunakan mode "AUTO" jika pengguna belum menentukan jenis dokumen)
+      // 1. Jalankan prapemrosesan Sharp + Tesseract OCR (multi-PSM bertingkat)
       const extractedText = await recognizeDocumentText(
         req.file.path,
         manualType ?? "AUTO"
       );
 
-      // 3. Jalankan Klasifikasi Dokumen Otomatis berbasis konten teks dan pola fitur
+      // 2. Pemeriksaan dokumen berlaku seumur hidup (KTP-el / SEUMUR HIDUP) -> Penolakan ramah
+      //    Sesuai Batasan Masalah #1 & Alur Sistem Gambar 5 Proposal Revisi
+      const lifetimeCheck = detectLifetimeDocument(extractedText);
+      if (!manualType && lifetimeCheck.is_lifetime_document) {
+        res.status(200).json({
+          success: true,
+          out_of_scope: true,
+          message: lifetimeCheck.message,
+          data: {
+            originalName: req.file.originalname,
+            out_of_scope: true,
+            rejected_reason: "LIFETIME_DOCUMENT",
+            detected_lifetime_type: lifetimeCheck.detected_type,
+            matched_markers: lifetimeCheck.matched_markers,
+            classification: null,
+            date_role_classification: null,
+            effective_type: null,
+            extraction_mode: extractionMode,
+            extractedText: redactSensitiveRawText(extractedText),
+            extractedData: null,
+            structuredData: null,
+          },
+        });
+        return;
+      }
+
+      // 3. Jalankan Klasifikasi Dokumen (SIM, STNK, PBB) & Klasifikasi Peran Tanggal (4 Kelas)
       const classification = classifyDocumentText(extractedText);
 
-      // Jika pengguna belum memilih jenis secara manual dan keyakinan klasifikasi < 70% (needs_manual_selection = true),
-      // hentikan ekstraksi otomatis dan minta konfirmasi pemilihan jenis dokumen dari pengguna
       const requiresManualSelection =
         !manualType && classification.needs_manual_selection;
 
@@ -113,7 +145,12 @@ router.post("/", (req: Request, res: Response) => {
         ? null
         : classification.predicted_type;
 
-      // 4. Jalankan Hybrid Information Extraction (HIE) atau Baseline hanya jika tipe dokumen telah pasti/terkonfirmasi
+      const dateRoleClassification = classifyDateRoles(
+        extractedText,
+        effectiveType ?? undefined
+      );
+
+      // 4. Jalankan Ekstraksi Informasi Hibrida Dual-Metric (HIE) atau Baseline
       const extractedData = effectiveType
         ? extractDocumentInformation(
             extractedText,
@@ -122,25 +159,27 @@ router.post("/", (req: Request, res: Response) => {
           )
         : null;
 
-      // 5. Kembalikan respons sesuai format spesifikasi API
       res.status(200).json({
         success: true,
+        out_of_scope: false,
         message: requiresManualSelection
-          ? "Tingkat keyakinan klasifikasi dokumen rendah (< 70%). Silakan pilih jenis dokumen secara manual."
+          ? "Tingkat keyakinan klasifikasi dokumen atau peran tanggal rendah (< 70%). Silakan pilih jenis dokumen dan periksa tanggal secara manual."
           : "Dokumen berhasil diklasifikasikan dan diekstraksi.",
         data: {
           originalName: req.file.originalname,
+          out_of_scope: false,
           classification: {
             predicted_type: classification.predicted_type,
             confidence_score: classification.confidence_score,
             needs_manual_selection: classification.needs_manual_selection,
             scores: classification.scores,
           },
+          date_role_classification: dateRoleClassification,
           effective_type: effectiveType,
           extraction_mode: extractionMode,
           extractedText,
           extractedData,
-          structuredData: extractedData, // Kompatibilitas ke belakang
+          structuredData: extractedData,
         },
       });
     } catch (error) {
@@ -153,7 +192,7 @@ router.post("/", (req: Request, res: Response) => {
         });
       }
     } finally {
-      // Privasi & Keamanan: Gambar sementara wajib langsung dihapus dari disk
+      // Privasi & UU PDP: Gambar sementara wajib langsung dihapus dari disk sesaat setelah dibaca
       await fs.unlink(req.file.path).catch(() => undefined);
     }
   });

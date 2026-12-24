@@ -1,71 +1,27 @@
 flowchart TD
     %% ========================================================
-    %% ALUR SISTEM (SYSTEM WORKFLOW) - AUTH, KLASIFIKASI & 3 DOKUMEN RESMI
-    %% PindaiMasa - Aplikasi Pengelolaan Dokumen dan Masa Berlaku
+    %% ALUR SISTEM (SYSTEM FLOWCHART) - SESUAI GAMBAR 5 REVISI PROPOSAL
+    %% PindaiMasa - SIM, STNK, dan SPPT PBB-P2
     %% ========================================================
 
-    Start([Pengguna Membuka Aplikasi PindaiMasa]) --> AuthCheck{Pengguna Sudah Login?}
+    Start(["Mulai: Unggah Foto Dokumen (SIM / STNK / SPPT PBB)<br/>(Kamera atau Galeri Smartphone)"]) --> Preprocess["Prapemrosesan Citra Dokumen (Sharp)<br/>Pelurusan orientasi foto, penyeragaman ukuran 2.400px,<br/>bingkai tepi putih 30px, skala keabuan, pemerataan kontras & penajaman teks"]
 
-    %% TAHAP 1: AUTENTIKASI
-    AuthCheck -->|"Belum"| LoginForm["Halaman Login / Registrasi Akun"]
-    LoginForm --> SubmitAuth["Kirim Kredensial (POST /api/auth/login)"]
-    SubmitAuth --> TokenGen["Backend Verifikasi Kata Sandi & Terbitkan JWT Token"]
-    TokenGen --> SaveToken["Simpan Token di Secure Storage Perangkat"]
-    SaveToken --> Dashboard["Buka Dashboard Utama (User-Scoped)"]
-    AuthCheck -->|"Sudah"| Dashboard
+    Preprocess --> RunOCR["Pengenalan Teks Tesseract OCR Lokal<br/>Pembacaan model terlatih dengan mode tata letak bertingkat (sparse -> single block)<br/>& penghapusan foto sementara otomatis dari peladen setelah dibaca"]
 
-    %% TAHAP 2: PEMILIHAN METODE INPUT DOKUMEN
-    Dashboard --> UserChoice{Pilih Metode Penambahan}
+    RunOCR --> LifetimeCheck{"Terdeteksi KTP-el / Penanda<br/>Berlaku Seumur Hidup?"}
+    LifetimeCheck -->|"Ya (Di Luar Cakupan)"| RejectPolite["Tampilkan Pesan Penolakan Ramah<br/>(Foto telah dihapus, tidak menjadwalkan pengingat)"]
+    RejectPolite --> End(["Selesai"])
 
-    %% JALUR INPUT MANUAL
-    UserChoice -->|"Input Manual"| FormManual["Pilih Jenis Dokumen:<br/>(KTP-el / SIM / STNK)"]
-    FormManual --> FillData["Isi Formulir Identitas & Masa Berlaku"]
-    FillData --> SubmitDoc["Kirim Data Dokumen (POST /api/documents)"]
+    LifetimeCheck -->|"Tidak"| DateRoleClassify["Klasifikasi Jenis Dokumen & 4 Peran Tanggal (Dual-Metric)<br/>Jarak edit + pencocokan potongan karakter + konteks lintas baris memilah:<br/>PBB Tahunan, PKB Tahunan, 5 Tahunan, & Non-Kedaluwarsa"]
 
-    %% JALUR PEMINDAIAN FOTO (OCR, KLASIFIKASI FITUR TEKS & HIE)
-    UserChoice -->|"Pindai Dokumen"| Capture["Ambil Foto Kamera / Pilih Galeri"]
-    Capture --> Preprocess["Image Preprocessing Citra (Sharp)<br/>(Rotate, Resize, Grayscale, Sharpen)"]
-    Preprocess --> RunOCR["Jalankan OCR Tesseract.js (ind + eng)"]
-    RunOCR --> Classify["Klasifikasi Otomatis Berbasis Pembobotan Fitur Teks & Pola OCR<br/>Prediksi Kategori: KTP / SIM / STNK"]
-    
-    Classify --> ConfCheck{"Confidence Score >= 0.70?"}
-    ConfCheck -->|"Rendah / Ragu"| ManualConfirmType["Tampilkan Peringatan & Minta Pengguna<br/>Memilih Jenis Dokumen Secara Manual"]
-    ManualConfirmType --> HIE
-    ConfCheck -->|"Tinggi"| AutoType["Gunakan Jenis Dokumen Terprediksi Otomatis"]
-    AutoType --> HIE
+    DateRoleClassify --> ThresholdCheck{"Peran Tanggal Teridentifikasi &<br/>Skor Keyakinan >= Ambang (0.70)?"}
+    ThresholdCheck -->|"Tidak (< 0.70)"| HitlAlert["Tampilkan Peringatan & Minta Tinjauan Manual Pengguna<br/>(Pengguna memeriksa/melengkapi tipe atau tanggal di layar koreksi HITL)"]
+    ThresholdCheck -->|"Ya (>= 0.70)"| ExtractHIE
 
-    HIE["Eksekusi Hybrid Information Extraction (Regex + Levenshtein >= 0.75):<br/>• Parser KTP-el (NIK 16 Digit, Nama, Tempat/Tgl Lahir, Seumur Hidup)<br/>• Parser SIM (Golongan, No SIM 14 Digit, Masa Berlaku 5 Thn)<br/>• Parser STNK (No Registrasi/Plat, Pajak PKB 1 Thn, Plat 5 Thn)"]
-    
-    HIE --> CleanTempImg["Hapus File Citra Sementara dari Server (Unlink)"]
-    CleanTempImg --> ReviewForm["Tampilkan Formulir Hasil Ekstraksi untuk Diperiksa"]
-    
-    ReviewForm --> UserConfirm{"Data Sudah Sesuai?"}
-    UserConfirm -->|"Perlu Koreksi"| EditFields["Pengguna Memperbaiki Nilai yang Salah Baca"]
-    EditFields --> ReviewForm
-    UserConfirm -->|"Sesuai"| SubmitConfirmed["Konfirmasi & Simpan (POST /api/documents/confirm-ocr)"]
+    HitlAlert --> ExtractHIE["Ekstraksi Atribut & Penurunan Jadwal Tahunan STNK (Dual-Metric HIE)<br/>Perbaikan huruf mirip angka + pola format (No. SIM, NRKB, NOP PBB 18 digit,<br/>Tanggal Baku) + penurunan otomatis PKB tahunan STNK"]
 
-    %% TAHAP 3: TRANSAKSI BASIS DATA & EVENT REMINDER
-    SubmitDoc --> SaveDB
-    SubmitConfirmed --> SaveDB
+    ExtractHIE --> UserConfirm["Konfirmasi Pengguna (HITL), Penyamaran Data Sensitif (PII Masking) & Simpan<br/>Simpan data terisolasi per akun, samarkan raw_text sensitif & catat riwayat versi"]
 
-    SaveDB["Mulai Transaksi Database:<br/>1. INSERT ke tabel 'documents' (dengan user_id)<br/>2. INSERT ke tabel 'extraction_results' (metadata HIE)"]
-    
-    SaveDB --> DocTypeBranch{"Periksa Jenis Dokumen"}
-    DocTypeBranch -->|"KTP-el"| NoReminder["KTP Berlaku Seumur Hidup<br/>(0 Jadwal Pengingat)"]
-    NoReminder --> CommitDB
+    UserConfirm --> ScheduleReminder["Penjadwalan Pengingat Jarak Aktif <= 1 Tahun (SIM, STNK, PBB)<br/>PBB Tahunan & PKB STNK Tahunan + Fase <= 1 Tahun SIM/STNK 5Y<br/>(H-30, H-14, H-7..H-1, Hari-H, H+1..H+7 & Mingguan)"]
 
-    DocTypeBranch -->|"SIM / STNK"| CalcReminder["Hitung Jadwal Event Reminder:<br/>• H-Pra: H-30, H-14 (STNK: Siklus Ganda PKB 1 Thn & Plat 5 Thn)<br/>• Kritis Harian: H-7 s/d H-1 & Hari-H (H-0)<br/>• Pasca-Kedaluwarsa (H+): H+1 s/d H+7 & Mingguan s/d 52 Minggu"]
-    CalcReminder --> InsertReminders["INSERT Jadwal ke tabel 'reminders' (Status: PENDING)"]
-    InsertReminders --> CommitDB
-
-    CommitDB["Commit Transaksi Database"] --> RefreshUI["Perbarui Tampilan Dokumen di Dashboard"]
-
-    %% TAHAP 4: SIKLUS PERPANJANGAN DOKUMEN & NOTIFIKASI
-    RefreshUI --> Lifecycle{"Kondisi Operasional"}
-    Lifecycle -->|"Waktu Jatuh Tempo Tiba"| TriggerNotif["Background Scheduler Memicu Notifikasi Lokal Perangkat"]
-    TriggerNotif --> UpdateSent["Update Status Pengingat Menjadi 'SENT'"]
-    UpdateSent --> EndLoop([Selesai])
-
-    Lifecycle -->|"Pengguna Memperbarui Dokumen"| UpdateDoc["Perbarui Masa Berlaku Baru (PUT /api/documents/:id)"]
-    UpdateDoc --> AuditTrail["1. Catat Data Lama vs Baru ke 'document_versions'<br/>2. Update Dokumen Utama di 'documents'<br/>3. Hapus Reminder Lama & Sinkronkan Jadwal Baru"]
-    AuditTrail --> RefreshUI
+    ScheduleReminder --> End

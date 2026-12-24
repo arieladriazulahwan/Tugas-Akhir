@@ -195,7 +195,7 @@ export default function ProfileScreen() {
       >
         <Ionicons name="book-outline" size={20} color={Colors.primary} />
         <Text style={styles.guideLinkText}>
-          Buka Panduan Resmi KTP-el, SIM, & STNK
+          Buka Panduan Resmi SIM, STNK, & SPPT PBB
         </Text>
         <Ionicons name="chevron-forward" size={18} color={Colors.muted} />
       </TouchableOpacity>

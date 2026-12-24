@@ -38,6 +38,14 @@ router.get("/", async (req: AuthenticatedRequest, res: Response) => {
       }
     }
 
+    if (req.query.within_days) {
+      const withinDays = Number(req.query.within_days);
+      if (Number.isSafeInteger(withinDays) && withinDays > 0) {
+        conditions.push("r.reminder_date <= DATE_ADD(CURDATE(), INTERVAL ? DAY)");
+        params.push(withinDays);
+      }
+    }
+
     const [rows] = await pool.execute<RowDataPacket[]>(
       `SELECT
         r.id,

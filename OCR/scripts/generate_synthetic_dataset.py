@@ -1,10 +1,11 @@
-"""Generator dataset spesimen sintetis dokumen resmi Indonesia (KTP-el, SIM, STNK)
+"""Generator dataset spesimen sintetis dokumen resmi Indonesia (SIM, STNK, SPPT PBB-P2)
 untuk PindaiMasa — lengkap dengan Ground Truth (JSON, CSV, dan file .gt.txt)
-serta pemisahan ketat berbasis source-item (train 70% / val 15% / test 15%).
+serta pemisahan ketat berbasis source-item (train 50% / val 10% / test 40%).
 
 Catatan Privasi:
-Seluruh identitas (NIK, Nomor SIM, Plat STNK, Nama, Alamat) murni fiktif / sintetis
-untuk keperluan pengujian dan penelitian tanpa menggunakan data pribadi asli (PII).
+Seluruh identitas (Nomor SIM, Plat STNK, NOP PBB, Nama, Alamat) murni fiktif / sintetis
+untuk keperluan pengujian dan penelitian tanpa menggunakan data pribadi asli (PII),
+dan seluruh citra diberi penanda eksplisit "SPESIMEN RISET".
 """
 
 from __future__ import annotations
@@ -68,7 +69,6 @@ OCCUPATIONS = [
     "PELAJAR/MAHASISWA",
     "DOSEN",
 ]
-RELIGIONS = ["ISLAM", "KRISTEN", "KATOLIK", "HINDU", "BUDDHA"]
 BLOOD_TYPES = ["A", "B", "AB", "O"]
 SIM_CLASSES = ["A", "C", "C", "A", "B I"]
 VEHICLES = [
@@ -112,9 +112,9 @@ def load_font(size: int, bold: bool = False, mono: bool = False) -> ImageFont.Fr
 
 
 def assign_split(index: int, total: int) -> str:
-    """Split deterministik 70% train / 15% val / 15% test berbasis indeks source-item."""
-    train_cutoff = round(total * 0.70)
-    val_cutoff = train_cutoff + max(1, round(total * 0.15))
+    """Split deterministik 50% train / 10% val / 40% test berbasis indeks source-item."""
+    train_cutoff = round(total * 0.50)
+    val_cutoff = train_cutoff + max(1, round(total * 0.10))
     if index < train_cutoff:
         return "train"
     if index < val_cutoff:
@@ -126,6 +126,10 @@ def fmt_ddmmyyyy(d: date) -> str:
     return d.strftime("%d-%m-%Y")
 
 
+def fmt_rupiah(amount: int) -> str:
+    return "Rp " + f"{amount:,}".replace(",", ".")
+
+
 def draw_avatar_placeholder(draw: ImageDraw.ImageDraw, box: tuple[int, int, int, int], accent: tuple[int, int, int]) -> None:
     x1, y1, x2, y2 = box
     draw.rectangle(box, fill=(215, 224, 232), outline=(150, 165, 180), width=2)
@@ -133,86 +137,7 @@ def draw_avatar_placeholder(draw: ImageDraw.ImageDraw, box: tuple[int, int, int,
     head_r = min(x2 - x1, y2 - y1) // 5
     draw.ellipse((cx - head_r, y1 + 28, cx + head_r, y1 + 28 + 2 * head_r), fill=accent)
     draw.pieslice((x1 + 18, y1 + 38 + 2 * head_r, x2 - 18, y2 + 45), start=180, end=360, fill=accent)
-    draw.text((x1 + 14, y2 - 24), "SPECIMEN", fill=(70, 80, 95), font=load_font(14, bold=True))
-
-
-def render_ktp_card(record: dict[str, Any], out_path: Path) -> str:
-    W, H = 1040, 650
-    img = Image.new("RGB", (W, H), (218, 240, 250))
-    draw = ImageDraw.Draw(img)
-
-    # Gradasi halus latar kartu e-KTP
-    for y in range(H):
-        t = y / H
-        r = int(214 + t * 24)
-        g = int(238 + t * 12)
-        b = int(252 - t * 6)
-        draw.line([(0, y), (W, y)], fill=(r, g, b))
-
-    # Bingkai kartu
-    draw.rounded_rectangle((12, 12, W - 12, H - 12), radius=24, outline=(120, 165, 195), width=4)
-
-    f_hdr = load_font(26, bold=True)
-    f_nik = load_font(28, bold=True, mono=True)
-    f_lbl = load_font(20, bold=True)
-    f_val = load_font(20, bold=False)
-    f_small = load_font(16, bold=False)
-
-    # Header Provinsi & Kota
-    draw.text((W // 2, 34), f"PROVINSI {record['province']}", fill=(15, 23, 42), font=f_hdr, anchor="mm")
-    draw.text((W // 2, 68), record["city_header"], fill=(15, 23, 42), font=f_hdr, anchor="mm")
-    draw.line([(40, 92), (W - 40, 92)], fill=(140, 180, 205), width=2)
-
-    # NIK (teks tegas monospace agar terbaca akurat)
-    draw.text((44, 112), f"NIK               : {record['nik']}", fill=(10, 15, 30), font=f_nik)
-
-    fields_rows = [
-        ("Nama", record["full_name"]),
-        ("Tempat/Tgl Lahir", f"{record['place_of_birth']}, {record['dob_display']}"),
-        ("Jenis Kelamin", f"{record['gender']}      Gol. Darah : {record['blood_type']}"),
-        ("Alamat", record["address"]),
-        ("    RT/RW", record["rt_rw"]),
-        ("    Kel/Desa", record["subdistrict"]),
-        ("    Kecamatan", record["subdistrict"]),
-        ("Agama", record["religion"]),
-        ("Status Perkawinan", record["marital_status"]),
-        ("Pekerjaan", record["occupation"]),
-        ("Kewarganegaraan", "WNI"),
-        ("Berlaku Hingga", "SEUMUR HIDUP"),
-    ]
-
-    y = 152
-    for label, val in fields_rows:
-        draw.text((44, y), label, fill=(15, 23, 42), font=f_lbl)
-        draw.text((255, y), f": {val}", fill=(15, 23, 42), font=f_val)
-        y += 36
-
-    # Foto spesimen placeholder kanan atas (posisikan kota & watermark di footer agar tidak bertabrakan horizontal dengan baris field)
-    draw_avatar_placeholder(draw, (780, 145, 985, 410), accent=(185, 45, 55))
-    draw.text((882, 580), f"{record['city_short']}", fill=(30, 41, 59), font=f_small, anchor="mm")
-    draw.text((882, 608), "SPESIMEN SINTETIS", fill=(100, 116, 139), font=f_small, anchor="mm")
-
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    img.save(out_path, format="PNG")
-
-    raw_gt = "\n".join([
-        f"PROVINSI {record['province']}",
-        record["city_header"],
-        f"NIK : {record['nik']}",
-        f"Nama : {record['full_name']}",
-        f"Tempat/Tgl Lahir : {record['place_of_birth']}, {record['dob_display']}",
-        f"Jenis Kelamin : {record['gender']} Gol. Darah : {record['blood_type']}",
-        f"Alamat : {record['address']}",
-        f"RT/RW : {record['rt_rw']}",
-        f"Kel/Desa : {record['subdistrict']}",
-        f"Kecamatan : {record['subdistrict']}",
-        f"Agama : {record['religion']}",
-        f"Status Perkawinan : {record['marital_status']}",
-        f"Pekerjaan : {record['occupation']}",
-        "Kewarganegaraan : WNI",
-        "Berlaku Hingga : SEUMUR HIDUP",
-    ])
-    return raw_gt
+    draw.text((x1 + 14, y2 - 24), "SPESIMEN", fill=(70, 80, 95), font=load_font(14, bold=True))
 
 
 def render_sim_card(record: dict[str, Any], out_path: Path) -> str:
@@ -234,7 +159,7 @@ def render_sim_card(record: dict[str, Any], out_path: Path) -> str:
 
     draw.text((48, 30), "KEPOLISIAN NEGARA REPUBLIK INDONESIA", fill=(30, 58, 138), font=f_polri)
     draw.text((48, 62), f"SURAT IZIN MENGEMUDI {record['license_class']}", fill=(15, 23, 42), font=f_title)
-    draw.text((700, 74), "INDONESIA DRIVING LICENSE", fill=(100, 116, 139), font=f_small)
+    draw.text((710, 74), "INDONESIA DRIVING LICENSE", fill=(100, 116, 139), font=f_small)
 
     # Foto kiri
     draw_avatar_placeholder(draw, (46, 160, 250, 430), accent=(37, 99, 235))
@@ -256,9 +181,9 @@ def render_sim_card(record: dict[str, Any], out_path: Path) -> str:
         draw.text((285, y), ln, fill=(15, 23, 42), font=f_line)
         y += 50
 
-    draw.text((148, 456), "SPESIMEN SINTETIS", fill=(100, 116, 139), font=f_small, anchor="mm")
+    draw.text((148, 456), "SPESIMEN RISET", fill=(100, 116, 139), font=f_small, anchor="mm")
     exp_line = f"{record['expiry_label']} {record['expiry_display']}"
-    draw.text((540, 554), exp_line, fill=(185, 28, 28), font=f_exp)
+    draw.text((285, 544), exp_line, fill=(185, 28, 28), font=f_exp)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     img.save(out_path, format="PNG")
@@ -288,12 +213,13 @@ def render_stnk_card(record: dict[str, Any], out_path: Path) -> str:
     f_lbl = load_font(21, bold=True)
     f_val = load_font(21, bold=False)
     f_due = load_font(22, bold=True)
+    f_note = load_font(18, bold=True)
     f_small = load_font(15, bold=True)
 
     draw.text((46, 30), "KEPOLISIAN NEGARA REPUBLIK INDONESIA", fill=(20, 45, 25), font=f_polri)
     draw.text((46, 62), "SURAT TANDA NOMOR KENDARAAN BERMOTOR", fill=(15, 23, 42), font=f_title)
     draw.text((W - 46, 42), f"SAMSAT {record['city_short']}", fill=(21, 94, 55), font=f_small, anchor="rm")
-    draw.text((W - 46, 72), "SPESIMEN SINTETIS", fill=(100, 116, 139), font=f_small, anchor="rm")
+    draw.text((W - 46, 72), "SPESIMEN RISET", fill=(100, 116, 139), font=f_small, anchor="rm")
 
     rows = [
         ("NOMOR REGISTRASI", record["plate_number"]),
@@ -314,10 +240,21 @@ def render_stnk_card(record: dict[str, Any], out_path: Path) -> str:
         draw.text((310, y), f": {val}", fill=(15, 23, 42), font=f_val)
         y += 43
 
-    # Kotak penekanan siklus ganda (Pajak PKB 1 Thn & Plat 5 Thn)
+    # Kotak penekanan siklus ganda (PKB 1 Thn opsional / SKPD, dan Plat 5 Thn wajib)
     draw.rounded_rectangle((42, 578, W - 42, 690), radius=12, fill=(241, 245, 232), outline=(120, 140, 110), width=2)
-    draw.text((62, 594), f"JATUH TEMPO PAJAK : {record['annual_due_display']}", fill=(180, 83, 9), font=f_due)
-    draw.text((62, 638), f"BERLAKU SAMPAI    : {record['expiry_display']}", fill=(185, 28, 28), font=f_due)
+    extra_lines: list[str] = []
+    if record["has_skpd_line"] and record["annual_due_display"]:
+        ann_line = f"JATUH TEMPO PAJAK : {record['annual_due_display']}"
+        draw.text((62, 594), ann_line, fill=(180, 83, 9), font=f_due)
+        extra_lines.append(ann_line)
+    else:
+        note_line = "CATATAN DOKUMEN   : LEMBAR STNK 5 TAHUNAN (TANPA SKPD PKB)"
+        draw.text((62, 596), note_line, fill=(71, 85, 105), font=f_note)
+        extra_lines.append(note_line)
+
+    exp_line = f"BERLAKU SAMPAI    : {record['expiry_display']}"
+    draw.text((62, 638), exp_line, fill=(185, 28, 28), font=f_due)
+    extra_lines.append(exp_line)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     img.save(out_path, format="PNG")
@@ -327,22 +264,92 @@ def render_stnk_card(record: dict[str, Any], out_path: Path) -> str:
         "SURAT TANDA NOMOR KENDARAAN BERMOTOR",
         f"SAMSAT {record['city_short']}",
         *[f"{lbl} : {val}" for lbl, val in rows],
-        f"JATUH TEMPO PAJAK : {record['annual_due_display']}",
-        f"BERLAKU SAMPAI : {record['expiry_display']}",
+        *extra_lines,
+    ])
+    return raw_gt
+
+
+def render_pbb_card(record: dict[str, Any], out_path: Path) -> str:
+    W, H = 1120, 740
+    img = Image.new("RGB", (W, H), (245, 249, 253))
+    draw = ImageDraw.Draw(img)
+
+    # Bingkai dokumen SPPT PBB-P2 bergaya resmi Pemda/Bapenda
+    draw.rounded_rectangle((14, 14, W - 14, H - 14), radius=18, fill=(255, 255, 255), outline=(59, 98, 148), width=4)
+    draw.rectangle((18, 18, W - 18, 134), fill=(230, 239, 251))
+    draw.line([(18, 134), (W - 18, 134)], fill=(59, 98, 148), width=3)
+
+    f_pemda = load_font(20, bold=True)
+    f_title = load_font(25, bold=True)
+    f_sub = load_font(17, bold=True)
+    f_nop = load_font(25, bold=True)
+    f_lbl = load_font(20, bold=True)
+    f_val = load_font(20, bold=False)
+    f_amount = load_font(23, bold=True)
+    f_due = load_font(22, bold=True)
+    f_small = load_font(15, bold=True)
+
+    draw.text((46, 26), f"PEMERINTAH {record['city_header']} - BAPENDA", fill=(30, 58, 138), font=f_pemda)
+    draw.text((46, 56), "SURAT PEMBERITAHUAN PAJAK TERHUTANG", fill=(15, 23, 42), font=f_title)
+    draw.text((46, 90), "PAJAK BUMI DAN BANGUNAN PERDESAAN DAN PERKOTAAN (SPPT PBB-P2)", fill=(30, 64, 118), font=f_sub)
+
+    draw.text((W - 46, 38), "SPESIMEN RISET", fill=(100, 116, 139), font=f_small, anchor="rm")
+    draw.text((W - 46, 68), f"TAHUN PAJAK : {record['tax_year']}", fill=(15, 23, 42), font=f_pemda, anchor="rm")
+
+    # Baris NOP 18-digit langsung di atas bidang putih agar tidak terpotong kotak tabel oleh Tesseract
+    draw.text((46, 160), "NOP", fill=(15, 23, 42), font=f_nop)
+    draw.text((380, 160), f": {record['nop']}", fill=(15, 23, 42), font=f_nop)
+    draw.line([(42, 206), (W - 42, 206)], fill=(191, 211, 236), width=2)
+
+    rows = [
+        ("NAMA WAJIB PAJAK", record["taxpayer_name"]),
+        ("LETAK OBJEK PAJAK", record["object_address"]),
+        ("KABUPATEN / KOTA", record["city_short"]),
+        ("LUAS BUMI / BANGUNAN", f"{record['land_area']} M2 / {record['building_area']} M2"),
+        ("NJOP PBB TERCATAT", record["njop_display"]),
+    ]
+
+    y = 232
+    for label, val in rows:
+        draw.text((46, y), label, fill=(15, 23, 42), font=f_lbl)
+        draw.text((380, y), f": {val}", fill=(15, 23, 42), font=f_val)
+        y += 46
+
+    draw.text((46, y + 8), "PBB YANG HARUS DIBAYAR", fill=(15, 23, 42), font=f_lbl)
+    draw.text((380, y + 6), f": {record['tax_amount']}", fill=(185, 28, 28), font=f_amount)
+
+    # Kotak tanggal ganda (Penetapan vs Jatuh Tempo) untuk menguji Date Role Classification
+    draw.rounded_rectangle((42, 566, W - 42, 688), radius=12, fill=(244, 247, 252), outline=(110, 140, 185), width=2)
+    draw.text((62, 586), f"DITETAPKAN TANGGAL : {record['issue_display']}", fill=(51, 65, 85), font=f_lbl)
+    draw.text((62, 634), f"TGL JATUH TEMPO    : {record['expiry_display']}", fill=(185, 28, 28), font=f_due)
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    img.save(out_path, format="PNG")
+
+    raw_gt = "\n".join([
+        f"PEMERINTAH {record['city_header']} - BAPENDA",
+        "SURAT PEMBERITAHUAN PAJAK TERHUTANG",
+        "PAJAK BUMI DAN BANGUNAN PERDESAAN DAN PERKOTAAN (SPPT PBB-P2)",
+        f"TAHUN PAJAK : {record['tax_year']}",
+        f"NOP : {record['nop']}",
+        *[f"{lbl} : {val}" for lbl, val in rows],
+        f"PBB YANG HARUS DIBAYAR : {record['tax_amount']}",
+        f"DITETAPKAN TANGGAL : {record['issue_display']}",
+        f"TGL JATUH TEMPO : {record['expiry_display']}",
     ])
     return raw_gt
 
 
 def build_synthetic_records(count_per_class: int, seed: int) -> dict[str, list[dict[str, Any]]]:
     rng = random.Random(seed)
-    base_today = date(2026, 12, 19)
+    base_today = date(2026, 12, 24)
 
-    ktp_records: list[dict[str, Any]] = []
     sim_records: list[dict[str, Any]] = []
     stnk_records: list[dict[str, Any]] = []
+    pbb_records: list[dict[str, Any]] = []
 
     for i in range(count_per_class):
-        prov, city_hdr, nik_prefix, plate_code, subdist, city_short = REGIONS[i % len(REGIONS)]
+        prov, city_hdr, region_prefix, plate_code, subdist, city_short = REGIONS[i % len(REGIONS)]
         is_male = (i % 2 == 0)
         first = FIRST_NAMES_M[(i // 2) % len(FIRST_NAMES_M)] if is_male else FIRST_NAMES_F[(i // 2) % len(FIRST_NAMES_F)]
         last = LAST_NAMES[(i * 3 + 1) % len(LAST_NAMES)]
@@ -352,44 +359,13 @@ def build_synthetic_records(count_per_class: int, seed: int) -> dict[str, list[d
         dob_month = ((i * 3) % 12) + 1
         dob_day = ((i * 5) % 27) + 1
         dob = date(dob_year, dob_month, dob_day)
-        dd_code = dob.day + (0 if is_male else 40)
-        nik = f"{nik_prefix}01{dd_code:02d}{dob.month:02d}{str(dob.year)[2:]}{1001 + i:04d}"
 
         street = f"{STREETS[i % len(STREETS)]} {city_short}"
         blood = BLOOD_TYPES[i % len(BLOOD_TYPES)]
         occupation = OCCUPATIONS[i % len(OCCUPATIONS)]
         split = assign_split(i, count_per_class)
 
-        # KTP-el
-        issue_ktp = date(2015 + (i % 8), ((i + 2) % 12) + 1, 10)
-        use_text_dob = (i % 5 == 4)
-        dob_ktp_disp = f"{dob.day:02d} {MONTH_EN[dob.month]} {dob.year}" if use_text_dob else fmt_ddmmyyyy(dob)
-        ktp_records.append({
-            "source_id": f"KTP-{i+1:03d}",
-            "document_type": "KTP",
-            "split": split,
-            "province": prov,
-            "city_header": city_hdr,
-            "city_short": city_short,
-            "nik": nik,
-            "full_name": full_name,
-            "place_of_birth": city_short,
-            "dob_iso": dob.isoformat(),
-            "dob_display": dob_ktp_disp,
-            "gender": "LAKI-LAKI" if is_male else "PEREMPUAN",
-            "gender_norm": "Laki-laki" if is_male else "Perempuan",
-            "blood_type": blood,
-            "address": street,
-            "rt_rw": f"00{(i % 7) + 1}/00{((i + 2) % 5) + 1}",
-            "subdistrict": subdist,
-            "religion": RELIGIONS[i % len(RELIGIONS)],
-            "marital_status": "KAWIN" if i % 3 != 0 else "BELUM KAWIN",
-            "occupation": occupation,
-            "issue_display": fmt_ddmmyyyy(issue_ktp),
-            "expiry_date": None,
-        })
-
-        # SIM (5 tahun)
+        # 1. SIM (Siklus 5 tahun)
         sim_class = SIM_CLASSES[i % len(SIM_CLASSES)]
         sim_num = f"{3100 + i * 17:04d}-{dob.year % 100:02d}{dob.month:02d}-{100 + i:06d}"
         exp_sim = base_today + timedelta(days=rng.choice([12, 28, 120, 450, 900, 1450]))
@@ -420,16 +396,17 @@ def build_synthetic_records(count_per_class: int, seed: int) -> dict[str, list[d
             "expiry_display": exp_sim_disp,
         })
 
-        # STNK (Siklus ganda PKB 1 tahunan & Plat 5 tahunan)
+        # 2. STNK (Siklus ganda PKB 1 tahunan & Plat 5 tahunan; sebagian lembar 5-tahunan tanpa SKPD)
         brand, vtype, cc, color = VEHICLES[i % len(VEHICLES)]
         plate_num = f"{plate_code} {1100 + i * 37} {'XYZ'[i % 3]}{'AB'[i % 2]}"
         annual_due = base_today + timedelta(days=rng.choice([10, 25, 90, 210, 320]))
         five_year_exp = date(annual_due.year + 3, annual_due.month, annual_due.day)
+        has_skpd_line = (i % 5 != 3)  # 20% sampel lembar 5 tahunan saja -> menguji auto-derivasi PKB
         use_bilingual = (i % 5 == 4)
         ann_disp = (
             f"{annual_due.day:02d} {MONTH_ID_SHORT[annual_due.month]} / {MONTH_EN[annual_due.month]} {annual_due.year}"
-            if use_bilingual
-            else fmt_ddmmyyyy(annual_due)
+            if (use_bilingual and has_skpd_line)
+            else (fmt_ddmmyyyy(annual_due) if has_skpd_line else None)
         )
         exp_stnk_disp = (
             f"{five_year_exp.day:02d} {MONTH_ID_SHORT[five_year_exp.month]} / {MONTH_EN[five_year_exp.month]} {five_year_exp.year}"
@@ -451,13 +428,59 @@ def build_synthetic_records(count_per_class: int, seed: int) -> dict[str, list[d
             "frame_number": f"MH1KF0{10 + i:02d}RK{100000 + i * 73}",
             "engine_number": f"KF01E{100000 + i * 91}",
             "color": color,
-            "annual_due_iso": annual_due.isoformat(),
+            "has_skpd_line": has_skpd_line,
+            "annual_due_iso": annual_due.isoformat() if has_skpd_line else None,
             "annual_due_display": ann_disp,
             "expiry_iso": five_year_exp.isoformat(),
             "expiry_display": exp_stnk_disp,
         })
 
-    return {"ktp": ktp_records, "sim": sim_records, "stnk": stnk_records}
+        # 3. SPPT PBB-P2 (NOP 18-digit, Tahun Pajak, Tanggal Penetapan decoy, & Jatuh Tempo tahunan)
+        nop = (
+            f"{region_prefix[:2]}.{region_prefix[2:]}."
+            f"{10 + (i % 9):03d}.{1 + ((i * 2) % 15):03d}."
+            f"{1 + ((i * 3) % 25):03d}-{100 + i * 7:04d}.{i % 3}"
+        )
+        tax_year = str(2026 + (i % 2))
+        issue_date = date(int(tax_year), 1, 2 + (i % 15))
+        due_date = base_today + timedelta(days=rng.choice([14, 45, 110, 185, 280, 340]))
+        use_text_pbb_due = (i % 4 == 3)
+        pbb_issue_disp = (
+            f"{issue_date.day:02d} {MONTH_ID_SHORT[issue_date.month]} {issue_date.year}"
+            if use_text_pbb_due
+            else fmt_ddmmyyyy(issue_date)
+        )
+        pbb_due_disp = (
+            f"{due_date.day:02d} {MONTH_ID_SHORT[due_date.month]} {due_date.year}"
+            if use_text_pbb_due
+            else fmt_ddmmyyyy(due_date)
+        )
+        land_area = 90 + (i % 7) * 20
+        building_area = 45 + (i % 5) * 18
+        njop_val = (land_area * 1_100_000) + (building_area * 1_450_000)
+        tax_val = 165_000 + (i % 9) * 35_000
+        pbb_records.append({
+            "source_id": f"PBB-{i+1:03d}",
+            "document_type": "PBB",
+            "split": split,
+            "city_header": city_hdr,
+            "city_short": city_short,
+            "subdistrict": subdist,
+            "nop": nop,
+            "tax_year": tax_year,
+            "taxpayer_name": full_name,
+            "object_address": street,
+            "land_area": land_area,
+            "building_area": building_area,
+            "njop_display": fmt_rupiah(njop_val),
+            "tax_amount": fmt_rupiah(tax_val),
+            "issue_iso": issue_date.isoformat(),
+            "issue_display": pbb_issue_disp,
+            "expiry_iso": due_date.isoformat(),
+            "expiry_display": pbb_due_disp,
+        })
+
+    return {"sim": sim_records, "stnk": stnk_records, "pbb": pbb_records}
 
 
 def zip_directory(src_dir: Path, zip_path: Path) -> None:
@@ -470,9 +493,9 @@ def zip_directory(src_dir: Path, zip_path: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Buat dataset spesimen sintetis KTP-el, SIM, STNK beserta ground truth dan augmentasi."
+        description="Buat dataset spesimen sintetis SIM, STNK, dan SPPT PBB-P2 beserta ground truth dan augmentasi."
     )
-    parser.add_argument("--count", type=int, default=20, help="Jumlah dokumen per kelas (default: 20).")
+    parser.add_argument("--count", type=int, default=50, help="Jumlah dokumen per kelas (default: 50 -> total 150 dokumen sumber / 600 citra).")
     parser.add_argument("--seed", type=int, default=2026, help="Seed deterministik.")
     parser.add_argument(
         "--dataset-root",
@@ -494,6 +517,11 @@ def main() -> None:
     dataset_root = Path(args.dataset_root)
     records_by_cat = build_synthetic_records(args.count, args.seed)
 
+    # Bersihkan paket zip lama jika berasal dari skema KTP terdahulu
+    old_ktp_zip = dataset_root / "_bundles" / "ktp_dataset.zip"
+    if old_ktp_zip.exists():
+        old_ktp_zip.unlink()
+
     ground_truth_items: list[dict[str, Any]] = []
     manifest_rows: list[dict[str, str]] = []
 
@@ -509,16 +537,7 @@ def main() -> None:
             filename = f"{rec['source_id'].lower()}_{rec['split']}.png"
             out_img = cat_dir / filename
 
-            if cat == "ktp":
-                raw_gt = render_ktp_card(rec, out_img)
-                expected_fields = {
-                    "nik": rec["nik"],
-                    "fullName": rec["full_name"],
-                    "dateOfBirth": rec["dob_iso"],
-                    "address": rec["address"],
-                    "expiryDate": None,
-                }
-            elif cat == "sim":
+            if cat == "sim":
                 raw_gt = render_sim_card(rec, out_img)
                 expected_fields = {
                     "licenseClass": rec["license_class"],
@@ -527,12 +546,24 @@ def main() -> None:
                     "dateOfBirth": rec["dob_iso"],
                     "expiryDate": rec["expiry_iso"],
                 }
-            else:
+            elif cat == "stnk":
                 raw_gt = render_stnk_card(rec, out_img)
                 expected_fields = {
                     "plateNumber": rec["plate_number"],
                     "ownerName": rec["owner_name"],
+                    "hasSkpdLine": rec["has_skpd_line"],
                     "annualDueDate": rec["annual_due_iso"],
+                    "expiryDate": rec["expiry_iso"],
+                }
+            else:
+                raw_gt = render_pbb_card(rec, out_img)
+                expected_fields = {
+                    "nop": rec["nop"],
+                    "taxYear": rec["tax_year"],
+                    "taxpayerName": rec["taxpayer_name"],
+                    "objectAddress": rec["object_address"],
+                    "taxAmount": rec["tax_amount"],
+                    "issueDate": rec["issue_iso"],
                     "expiryDate": rec["expiry_iso"],
                 }
 
@@ -566,8 +597,8 @@ def main() -> None:
             item["image_relpath"].replace("\\", "/"): item
             for item in ground_truth_items
         }
-        # Jalankan augment_dataset pada ktp/, sim/, stnk/
-        for cat in ["ktp", "sim", "stnk"]:
+        # Jalankan augment_dataset pada sim/, stnk/, pbb/
+        for cat in ["sim", "stnk", "pbb"]:
             cat_aug_records = process_directory(
                 dataset_root / cat,
                 aug_dir / cat,
@@ -592,7 +623,7 @@ def main() -> None:
         json.dumps(
             {
                 "project": "PindaiMasa",
-                "note": "Dataset spesimen sintetis bebas PII (KTP-el, SIM, STNK) dengan source-item split 70/15/15.",
+                "note": "Dataset spesimen sintetis bebas PII (SIM, STNK, SPPT PBB-P2) berpenanda SPESIMEN RISET dengan source-item split 50/10/40.",
                 "total_source_documents": len(ground_truth_items),
                 "total_images_with_augmentations": len(manifest_rows),
                 "documents": ground_truth_items,
@@ -614,7 +645,7 @@ def main() -> None:
 
     if args.create_zips:
         bundles_dir = dataset_root / "_bundles"
-        for cat in ["ktp", "sim", "stnk"]:
+        for cat in ["sim", "stnk", "pbb"]:
             zip_directory(dataset_root / cat, bundles_dir / f"{cat}_dataset.zip")
         if (dataset_root / "augmented").exists():
             zip_directory(dataset_root / "augmented", bundles_dir / "augmented_dataset.zip")

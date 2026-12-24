@@ -90,7 +90,7 @@ export default function DashboardScreen() {
           </View>
           <Text style={styles.greeting}>Halo, {displayName}</Text>
           <Text style={styles.subtitle}>
-            Pantau masa berlaku KTP-el, SIM, dan STNK Anda secara tepat waktu.
+            Pantau masa berlaku SIM, STNK, dan SPPT PBB-P2 Anda secara tepat waktu.
           </Text>
         </View>
 
@@ -157,12 +157,12 @@ export default function DashboardScreen() {
         <StatCard
           label="Total Dokumen"
           value={documents.length}
-          caption="KTP, SIM, STNK"
+          caption="SIM, STNK, SPPT PBB"
         />
         <StatCard
           label="Aktif Aman"
           value={activeCount}
-          caption="Seumur hidup / >30 hr"
+          caption="Jatuh tempo >30 hr"
           tone="success"
         />
       </View>
@@ -243,7 +243,7 @@ export default function DashboardScreen() {
       ) : (
         <EmptyState
           title="Belum ada jadwal mendatang"
-          description="Tambahkan SIM atau STNK untuk mengaktifkan pengingat siklus penuh."
+          description="Tambahkan SIM, STNK, atau SPPT PBB untuk mengaktifkan pengingat siklus penuh (jarak aktif ≤ 1 tahun)."
         />
       )}
 
@@ -256,10 +256,10 @@ export default function DashboardScreen() {
           />
         </View>
         <View style={styles.guideCopy}>
-          <Text style={styles.guideTitle}>Panduan Resmi Dukcapil, Korlantas & Samsat</Text>
+          <Text style={styles.guideTitle}>Panduan Resmi Korlantas, Samsat & Bapenda</Text>
           <Text style={styles.guideText}>
-            Pelajari syarat perpanjangan SIM (e-Rikkes/SINAR), pajak STNK (SIGNAL),
-            dan aturan KTP-el Seumur Hidup.
+            Pelajari syarat perpanjangan SIM (SINAR), pajak STNK (SIGNAL), dan
+            pembayaran tahunan SPPT PBB-P2.
           </Text>
           <TouchableOpacity
             accessibilityRole="button"

@@ -57,6 +57,7 @@ import type {
 import {
   buildOfflineSampleOcrResult,
   generateLocalFullReminders,
+  type OfflineSampleKey,
 } from "@/utils/documents";
 
 const DEMO_USER: UserProfile = {
@@ -107,6 +108,7 @@ type AppDataValue = {
       raw_text: string;
       extracted_data: Record<string, unknown>;
       extraction_method?: string;
+      date_role_confidence?: number | null;
       confidence_score?: number | null;
     }
   ) => Promise<DocumentRecord>;
@@ -126,15 +128,7 @@ type AppDataValue = {
     documentType?: DocumentCategory | "AUTO";
     extractionMode?: ExtractionMode;
   }) => Promise<OcrScanPayload>;
-  runSampleOcr: (
-    sampleKey:
-      | "KTP_CLEAN"
-      | "KTP_NOISY"
-      | "SIM_CLEAN"
-      | "SIM_NOISY"
-      | "STNK_CLEAN"
-      | "STNK_NOISY"
-  ) => OcrScanPayload;
+  runSampleOcr: (sampleKey: OfflineSampleKey) => OcrScanPayload;
   markReminderStatus: (id: string, status: ReminderStatus) => Promise<void>;
   markDueRemindersSent: () => Promise<number>;
   sendTestNotification: () => Promise<{ delivered: boolean; detail: string }>;
@@ -412,7 +406,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         owner: payload.holder_name ?? "",
         number: payload.document_number ?? "",
         issuedAt: payload.issue_date ?? undefined,
-        ...(payload.document_type === "SIM"
+        ...(payload.document_type === "SIM" || payload.document_type === "PBB"
           ? { expiresAt: payload.expiry_date ?? undefined }
           : {}),
         ...(payload.document_type === "STNK"
@@ -423,8 +417,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           : {}),
         notes: payload.notes ?? undefined,
         fields: {
-          ...(payload.document_type === "KTP"
-            ? { NIK: payload.document_number ?? "", Nama: payload.holder_name ?? "" }
+          ...(payload.document_type === "PBB"
+            ? { NOP: payload.document_number ?? "", "Wajib Pajak": payload.holder_name ?? "" }
             : payload.document_type === "SIM"
             ? { "Nomor SIM": payload.document_number ?? "", Nama: payload.holder_name ?? "" }
             : {
@@ -451,6 +445,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         raw_text: string;
         extracted_data: Record<string, unknown>;
         extraction_method?: string;
+        date_role_confidence?: number | null;
         confidence_score?: number | null;
       }
     ): Promise<DocumentRecord> => {
@@ -505,7 +500,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         owner: payload.holder_name ?? "",
         number: payload.document_number ?? "",
         issuedAt: payload.issue_date ?? undefined,
-        ...(payload.document_type === "SIM"
+        ...(payload.document_type === "SIM" || payload.document_type === "PBB"
           ? { expiresAt: payload.expiry_date ?? undefined }
           : {}),
         ...(payload.document_type === "STNK"
@@ -569,15 +564,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   );
 
   const runSampleOcr = useCallback(
-    (
-      sampleKey:
-        | "KTP_CLEAN"
-        | "KTP_NOISY"
-        | "SIM_CLEAN"
-        | "SIM_NOISY"
-        | "STNK_CLEAN"
-        | "STNK_NOISY"
-    ) => buildOfflineSampleOcrResult(sampleKey, extractionMode),
+    (sampleKey: OfflineSampleKey) =>
+      buildOfflineSampleOcrResult(sampleKey, extractionMode),
     [extractionMode]
   );
 

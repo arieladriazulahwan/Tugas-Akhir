@@ -90,9 +90,9 @@ export function mapBackendDocument(row: BackendDocumentRow): DocumentRecord {
   const parsedFields = parseNotesMetadata(row.notes, category);
   const baseFields: Record<string, string> = {};
 
-  if (category === "KTP") {
-    baseFields["NIK"] = number;
-    baseFields["Nama"] = owner;
+  if (category === "PBB") {
+    baseFields["NOP"] = number;
+    baseFields["Wajib Pajak"] = owner;
   } else if (category === "SIM") {
     baseFields["Nomor SIM"] = number;
     baseFields["Nama"] = owner;
@@ -118,7 +118,7 @@ export function mapBackendDocument(row: BackendDocumentRow): DocumentRecord {
     owner,
     number,
     issuedAt,
-    ...(category === "SIM" ? { expiresAt: expiryIso } : {}),
+    ...(category === "SIM" || category === "PBB" ? { expiresAt: expiryIso } : {}),
     ...(category === "STNK"
       ? { annualTaxDue: annualIso, fiveYearDue: expiryIso }
       : {}),
@@ -337,6 +337,7 @@ export async function confirmOcrDocumentApi(
     raw_text: string;
     extracted_data: Record<string, unknown>;
     extraction_method?: string;
+    date_role_confidence?: number | null;
     confidence_score?: number | null;
   }
 ): Promise<DocumentRecord> {
@@ -463,7 +464,12 @@ export async function scanOcrApi(
     formData.append("extraction_mode", params.extractionMode);
   }
 
-  const res = await requestJson<{ success: boolean; data: OcrScanPayload }>(
+  const res = await requestJson<{
+    success: boolean;
+    out_of_scope?: boolean;
+    message?: string;
+    data: OcrScanPayload;
+  }>(
     baseUrl,
     "/ocr",
     {
@@ -474,5 +480,9 @@ export async function scanOcrApi(
     60_000
   );
 
-  return res.data;
+  return {
+    ...res.data,
+    out_of_scope: Boolean(res.out_of_scope || res.data?.out_of_scope),
+    rejection_message: res.message,
+  };
 }

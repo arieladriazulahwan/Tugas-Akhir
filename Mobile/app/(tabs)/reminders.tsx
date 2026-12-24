@@ -67,8 +67,7 @@ export default function RemindersScreen() {
     <ScreenContainer refreshing={refreshing} onRefresh={onRefresh}>
       <Text style={styles.title}>Jadwal Pengingat</Text>
       <Text style={styles.subtitle}>
-        Siklus penuh: H-30, H-14, countdown harian H-7 s.d. H-1, Hari-H (H-0), &
-        pasca-kedaluwarsa (H+).
+        Jarak aktif ≤ 1 tahun (H-30, H-14, harian H-7 s.d. H-1, Hari-H, serta H+1..H+7 & mingguan).
       </Text>
 
       <View style={styles.summary}>
@@ -118,7 +117,7 @@ export default function RemindersScreen() {
         ) : (
           <EmptyState
             title="Belum ada jadwal pengingat"
-            description="Tambahkan dokumen SIM atau STNK untuk menghasilkan jadwal otomatis (KTP-el seumur hidup memiliki 0 pengingat)."
+            description="Tambahkan dokumen SIM, STNK, atau SPPT PBB untuk menghasilkan jadwal otomatis (dokumen seumur hidup seperti KTP-el berada di luar cakupan)."
           />
         )}
       </View>
