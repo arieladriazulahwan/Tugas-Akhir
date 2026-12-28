@@ -19,10 +19,13 @@ OCR/
 │   ├── augmented/          # Variasi terukur kondisi baik, buram, miring, dan gelap
 │   ├── ground_truth.json   # Anotasi entitas & pembagian split ketat (50% train / 10% val / 40% test)
 │   └── dataset_manifest.csv
-├── scripts/                # Skrip generasi dataset, augmentasi citra, & integrasi Colab
+├── scripts/                # Skrip generasi dataset, augmentasi citra, pelatihan & evaluasi Colab
 │   ├── augment_dataset.py
 │   ├── generate_synthetic_dataset.py       # Generator 150 spesimen riset bebas PII (600 citra total)
-│   └── PindaiMasa_Colab_Drive_Setup.ipynb  # Notebook penghubung Google Drive & Colab
+│   ├── prepare_tesstrain_lines.py          # Ekstraktor potongan 1-baris train+val untuk tesstrain
+│   ├── evaluate_ocr_test_split.py          # Benchmark CER/WER Baseline vs Fine-Tuned pada split test
+│   ├── PindaiMasa_Colab_Drive_Setup.ipynb  # Notebook penghubung awal Google Drive & Colab
+│   └── PindaiMasa_Colab_Training.ipynb     # Notebook lengkap siap-pakai training & evaluasi di Colab
 └── README.md               # Dokumentasi panduan modul OCR
 ```
 

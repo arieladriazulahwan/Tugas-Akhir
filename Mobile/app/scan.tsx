@@ -18,37 +18,11 @@ import Colors from "@/constants/Colors";
 import { FORM_MAX_WIDTH } from "@/constants/Layout";
 import { useAppData } from "@/context/AppDataContext";
 import { setPendingScanSession } from "@/services/scanSession";
-import type { DocumentCategory } from "@/types/document";
-
-type ScanCategoryHint = "AUTO" | DocumentCategory;
-
-const HINT_OPTIONS: {
-  id: ScanCategoryHint;
-  title: string;
-  desc: string;
-  icon: keyof typeof Ionicons.glyphMap;
-}[] = [
-  {
-    id: "AUTO",
-    title: "Deteksi Otomatis",
-    desc: "Kenali jenis & masa berlaku otomatis",
-    icon: "sparkles-outline",
-  },
-  { id: "SIM", title: "SIM", desc: "Masa berlaku 5 tahun", icon: "car-outline" },
-  {
-    id: "STNK",
-    title: "STNK",
-    desc: "PKB 1 thn & Plat 5 thn",
-    icon: "document-text-outline",
-  },
-  { id: "PBB", title: "SPPT PBB", desc: "Jatuh tempo tahunan", icon: "home-outline" },
-];
 
 export default function ScanScreen() {
   const router = useRouter();
   const { scanImageWithOcr } = useAppData();
 
-  const [categoryHint, setCategoryHint] = useState<ScanCategoryHint>("AUTO");
   const [selectedAsset, setSelectedAsset] = useState<{
     uri: string;
     fileName?: string;
@@ -133,7 +107,6 @@ export default function ScanScreen() {
         fileName: selectedAsset.fileName,
         mimeType: selectedAsset.mimeType,
         webFile: selectedAsset.file,
-        documentType: categoryHint,
       });
 
       if (ocrPayload.out_of_scope) {
@@ -166,28 +139,10 @@ export default function ScanScreen() {
     <ScreenContainer contentStyle={styles.container}>
       <AppHeader
         title="Pindai Dokumen"
-        subtitle="Ambil foto atau unggah gambar SIM, STNK, atau SPPT PBB untuk pengisian data otomatis."
+        subtitle="Ambil foto atau unggah gambar SIM, STNK, atau SPPT PBB; jenis dokumen dan masa berlaku dikenali otomatis."
       />
 
-      <Text style={styles.sectionTitle}>1. Kategori Dokumen</Text>
-      <View style={styles.hintGrid}>
-        {HINT_OPTIONS.map((item) => {
-          const selected = categoryHint === item.id;
-          return (
-            <TouchableOpacity
-              key={item.id}
-              onPress={() => setCategoryHint(item.id)}
-              style={[styles.hintCard, selected && styles.hintCardSelected]}
-            >
-              <Ionicons name={item.icon} size={20} color={Colors.primary} />
-              <Text style={styles.hintTitle}>{item.title}</Text>
-              <Text style={styles.hintDesc}>{item.desc}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
-      <Text style={styles.sectionTitle}>2. Foto / Citra Dokumen</Text>
+      <Text style={styles.sectionTitle}>Foto / Citra Dokumen</Text>
       <View style={styles.uploadCard}>
         {selectedAsset ? (
           <View style={styles.previewWrap}>
@@ -268,31 +223,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "700",
   },
-  hintGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    marginBottom: 16,
-  },
-  hintCard: {
-    width: "48%",
-    padding: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surface,
-  },
-  hintCardSelected: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.primaryLight,
-  },
-  hintTitle: {
-    marginTop: 6,
-    color: Colors.text,
-    fontSize: 13,
-    fontWeight: "700",
-  },
-  hintDesc: { marginTop: 2, color: Colors.muted, fontSize: 11 },
   uploadCard: {
     padding: 18,
     borderWidth: 1,
