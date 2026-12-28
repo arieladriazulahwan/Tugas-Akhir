@@ -18,8 +18,7 @@ import Colors from "@/constants/Colors";
 import { FORM_MAX_WIDTH } from "@/constants/Layout";
 import { useAppData } from "@/context/AppDataContext";
 import { setPendingScanSession } from "@/services/scanSession";
-import type { DocumentCategory, ExtractionMode } from "@/types/document";
-import type { OfflineSampleKey } from "@/utils/documents";
+import type { DocumentCategory } from "@/types/document";
 
 type ScanCategoryHint = "AUTO" | DocumentCategory;
 
@@ -45,30 +44,9 @@ const HINT_OPTIONS: {
   { id: "PBB", title: "SPPT PBB", desc: "Jatuh tempo tahunan", icon: "home-outline" },
 ];
 
-const QUICK_SAMPLES: {
-  key: OfflineSampleKey;
-  label: string;
-  noisy?: boolean;
-  lifetime?: boolean;
-}[] = [
-  { key: "SIM_CLEAN", label: "SIM Bersih" },
-  { key: "SIM_NOISY", label: "SIM Berderau", noisy: true },
-  { key: "STNK_CLEAN", label: "STNK Bersih" },
-  { key: "STNK_NOISY", label: "STNK Berderau", noisy: true },
-  { key: "PBB_CLEAN", label: "SPPT PBB Bersih" },
-  { key: "PBB_NOISY", label: "SPPT PBB Berderau", noisy: true },
-  { key: "KTP_LIFETIME", label: "Uji KTP-el (Penolakan Seumur Hidup)", lifetime: true },
-];
-
 export default function ScanScreen() {
   const router = useRouter();
-  const {
-    extractionMode,
-    setExtractionMode,
-    scanImageWithOcr,
-    runSampleOcr,
-    isOfflineDemo,
-  } = useAppData();
+  const { scanImageWithOcr } = useAppData();
 
   const [categoryHint, setCategoryHint] = useState<ScanCategoryHint>("AUTO");
   const [selectedAsset, setSelectedAsset] = useState<{
@@ -156,7 +134,6 @@ export default function ScanScreen() {
         mimeType: selectedAsset.mimeType,
         webFile: selectedAsset.file,
         documentType: categoryHint,
-        extractionMode,
       });
 
       if (ocrPayload.out_of_scope) {
@@ -185,53 +162,14 @@ export default function ScanScreen() {
     }
   };
 
-  const handleQuickSample = (sampleKey: (typeof QUICK_SAMPLES)[number]["key"]) => {
-    const samplePayload = runSampleOcr(sampleKey);
-    if (samplePayload.out_of_scope) {
-      const politeMsg =
-        samplePayload.rejection_message ||
-        "Dokumen KTP-el berlaku seumur hidup dan tidak memerlukan jadwal pengingat kedaluwarsa.";
-      setMessage(politeMsg);
-      Alert.alert("Penolakan Ramah (Seumur Hidup)", politeMsg);
-      return;
-    }
-    setPendingScanSession({ payload: samplePayload });
-    router.push("/ocr-review");
-  };
-
   return (
     <ScreenContainer contentStyle={styles.container}>
       <AppHeader
-        title="Pindai Dokumen (OCR)"
-        subtitle="Prapemrosesan Sharp, Tesseract.js, Klasifikasi Otomatis & HIE Levenshtein."
+        title="Pindai Dokumen"
+        subtitle="Ambil foto atau unggah gambar SIM, STNK, atau SPPT PBB untuk ekstraksi otomatis."
       />
 
-      <Text style={styles.sectionTitle}>1. Mode Ekstraksi Informasi (HIE)</Text>
-      <View style={styles.modeRow}>
-        {(
-          [
-            { id: "HYBRID", label: "Hybrid (Levenshtein ≥0.75)" },
-            { id: "BASELINE", label: "Baseline (Regex)" },
-          ] as { id: ExtractionMode; label: string }[]
-        ).map((m) => {
-          const active = extractionMode === m.id;
-          return (
-            <TouchableOpacity
-              key={m.id}
-              onPress={() => setExtractionMode(m.id)}
-              style={[styles.modeChip, active && styles.modeChipActive]}
-            >
-              <Text
-                style={[styles.modeChipText, active && styles.modeChipTextActive]}
-              >
-                {m.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
-      <Text style={styles.sectionTitle}>2. Mode Kategori Dokumen</Text>
+      <Text style={styles.sectionTitle}>1. Kategori Dokumen</Text>
       <View style={styles.hintGrid}>
         {HINT_OPTIONS.map((item) => {
           const selected = categoryHint === item.id;
@@ -249,7 +187,7 @@ export default function ScanScreen() {
         })}
       </View>
 
-      <Text style={styles.sectionTitle}>3. Foto / Citra Dokumen</Text>
+      <Text style={styles.sectionTitle}>2. Foto / Citra Dokumen</Text>
       <View style={styles.uploadCard}>
         {selectedAsset ? (
           <View style={styles.previewWrap}>
@@ -303,49 +241,11 @@ export default function ScanScreen() {
       ) : null}
 
       <PrimaryButton
-        title={
-          processing
-            ? "Memproses Sharp -> Tesseract -> HIE..."
-            : isOfflineDemo
-            ? "Mulai Ekstraksi (Simulasi Offline)"
-            : "Kirim ke Backend OCR & Klasifikasi"
-        }
+        title={processing ? "Memproses Dokumen..." : "Pindai Dokumen Sekarang"}
         loading={processing}
         onPress={startScan}
         style={styles.startButton}
       />
-
-      <View style={styles.sampleSection}>
-        <Text style={styles.sampleHeading}>
-          Uji Cepat Sampel Evaluasi (Bersih vs Berderau)
-        </Text>
-        <Text style={styles.sampleSub}>
-          Bandingkan ketahanan mode Hybrid Levenshtein melawan Baseline Regex pada
-          teks OCR berderau:
-        </Text>
-        <View style={styles.sampleGrid}>
-          {QUICK_SAMPLES.map((s) => (
-            <TouchableOpacity
-              key={s.key}
-              onPress={() => handleQuickSample(s.key)}
-              style={[
-                styles.sampleBtn,
-                s.noisy && styles.sampleBtnNoisy,
-                s.lifetime && styles.sampleBtnFull,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.sampleBtnText,
-                  s.noisy && styles.sampleBtnTextNoisy,
-                ]}
-              >
-                {s.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </View>
 
       <TouchableOpacity
         onPress={() => router.push("/add-manual")}
@@ -368,23 +268,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "700",
   },
-  modeRow: { flexDirection: "row", gap: 8, marginBottom: 16 },
-  modeChip: {
-    flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surface,
-    alignItems: "center",
-  },
-  modeChipActive: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.primaryLight,
-  },
-  modeChipText: { color: Colors.muted, fontSize: 12, fontWeight: "700" },
-  modeChipTextActive: { color: Colors.primary },
   hintGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -464,48 +347,6 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   startButton: { marginTop: 16 },
-  sampleSection: {
-    marginTop: 24,
-    padding: 15,
-    borderRadius: 16,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  sampleHeading: { color: Colors.text, fontSize: 13, fontWeight: "800" },
-  sampleSub: {
-    marginTop: 4,
-    marginBottom: 12,
-    color: Colors.muted,
-    fontSize: 11,
-    lineHeight: 16,
-  },
-  sampleGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  sampleBtn: {
-    width: "48%",
-    paddingVertical: 10,
-    paddingHorizontal: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.background,
-    alignItems: "center",
-  },
-  sampleBtnNoisy: {
-    borderColor: Colors.warning,
-    backgroundColor: "#FFF9EE",
-  },
-  sampleBtnFull: {
-    width: "100%",
-    borderColor: "#CBD5E1",
-    backgroundColor: "#F8FAFC",
-  },
-  sampleBtnText: { color: Colors.text, fontSize: 12, fontWeight: "700" },
-  sampleBtnTextNoisy: { color: "#92400E" },
   manualShortcut: {
     marginTop: 18,
     alignItems: "center",

@@ -57,7 +57,7 @@ Backend (`/Backend/src/services/ocr.service.ts`) telah dikonfigurasi untuk **sec
 ## 4. Panduan Penyusunan Dataset & Evaluasi Penelitian (Bab III)
 
 Sesuai proposal revisi tugas akhir:
-1. **Sensitivitas Data Pribadi:** Seluruh spesimen sintetis dibuat dengan data fiktif bebas PII dan diberi penanda eksplisit **`SPESIMEN RISET`** (termasuk variasi STNK 5-tahunan tanpa SKPD untuk menguji penurunan otomatis jatuh tempo PKB tahunan).
+1. **Sensitivitas Data Pribadi:** Seluruh spesimen sintetis mengikuti tata letak asli dokumen Indonesia (**SIM Korlantas merah-putih**, **lembar STNK 2-kolom dwibahasa & SKPD PKB**, serta **blangko SPPT PBB-P2 bertabel NJOP**) menggunakan data fiktif bebas PII dan penanda eksplisit **`SPESIMEN RISET`** (termasuk variasi STNK 5-tahunan tanpa SKPD untuk menguji penurunan otomatis jatuh tempo PKB tahunan).
 2. **Skala Dataset:** **150 dokumen sumber** (`50 SIM`, `50 STNK`, `50 SPPT PBB-P2`), diaugmentasi ke 4 kondisi (`baik`, `buram`, `miring`, `gelap`) sehingga total berjumlah **600 citra**.
 3. **Pemisahan Data Ketat (Source-Document Split):**
    - `train`: **50%** (`75` dokumen sumber / `300` citra)

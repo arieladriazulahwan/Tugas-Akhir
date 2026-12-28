@@ -78,7 +78,7 @@ function buildInitialValues(
 
 export default function OcrReviewScreen() {
   const router = useRouter();
-  const { confirmOcrDocument, extractionMode } = useAppData();
+  const { confirmOcrDocument } = useAppData();
 
   const session = useMemo(() => getPendingScanSession(), []);
   const payload = session?.payload;
@@ -187,7 +187,7 @@ export default function OcrReviewScreen() {
         notes: notes.trim() || null,
         raw_text: payload.extractedText || "-",
         extracted_data: payload.extractedData ?? {},
-        extraction_method: `OCR+${payload.extraction_mode ?? extractionMode}_IE`,
+        extraction_method: `OCR+${payload.extraction_mode ?? "HYBRID"}_IE`,
         date_role_confidence: dateRoleConf,
         confidence_score: dateRoleConf,
       });
@@ -241,7 +241,7 @@ export default function OcrReviewScreen() {
           </View>
         </View>
         <Text style={styles.classSub}>
-          Metode Ekstraksi: {payload.extraction_mode ?? extractionMode}
+          Periksa kembali data dan tanggal hasil pembacaan sebelum disimpan.
         </Text>
         {needsHitlDateCheck ? (
           <Text style={styles.warnNeedManual}>
@@ -268,8 +268,8 @@ export default function OcrReviewScreen() {
       >
         <Text style={styles.rawToggleText}>
           {showRawText
-            ? "Sembunyikan Teks Mentah OCR"
-            : "Lihat Teks Mentah Hasil OCR Tesseract"}
+            ? "Sembunyikan Teks Hasil Pembacaan"
+            : "Lihat Teks Hasil Pembacaan Dokumen"}
         </Text>
         <Ionicons
           name={showRawText ? "chevron-up" : "chevron-down"}

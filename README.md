@@ -42,9 +42,8 @@ cd Mobile
 npm install
 npx expo start
 ```
-- Untuk menjalankan di **Emulator Android**, gunakan default URL API `http://10.0.2.2:4000/api`.
-- Untuk menjalankan di **HP Android Fisik**, tekan *Ubah URL* pada halaman Login/Profil ke IP LAN komputer Anda (misal `http://192.168.1.10:4000/api`).
-- Tersedia tombol **Masuk Mode Demo Lokal (Offline)** apabila ingin menguji aplikasi tanpa server MySQL (termasuk sampel SIM, STNK, SPPT PBB, dan uji penolakan KTP-el).
+- Untuk menjalankan di **Emulator Android / Web**, aplikasi otomatis mengarah ke `http://10.0.2.2:4000/api` (Android) atau `http://localhost:4000/api` (Web). Untuk **HP Android Fisik**, atur variabel lingkungan `EXPO_PUBLIC_API_BASE_URL=http://<IP-LAN-KOMPUTER>:4000/api` sebelum menjalankan `npx expo start`.
+- Tersedia tombol **Masuk Mode Demo Lokal** pada halaman Login apabila ingin menguji aplikasi tanpa server MySQL aktif.
 
 ### 4. Prototipe Web Interaktif (`Perancangan/tampilan/`)
-Buka [`Perancangan/tampilan/index.html`](Perancangan/tampilan/index.html) melalui browser / *Live Server* untuk mensimulasikan pengelolaan **SIM, STNK, SPPT PBB**, pengujian mode **Hybrid vs Baseline**, dan uji penolakan KTP-el secara interaktif.
+Buka [`Perancangan/tampilan/index.html`](Perancangan/tampilan/index.html) melalui browser / *Live Server* untuk mensimulasikan pengelolaan **SIM, STNK, dan SPPT PBB**, pembacaan dokumen OCR & HIE (`HYBRID`), penolakan KTP-el seumur hidup, serta jadwal `Event Reminder` secara interaktif. *Catatan:* Evaluasi komparatif skema `BASELINE` vs `BASELINE_NORM` vs `HYBRID` dijalankan melalui skrip uji di `Backend/` (`npm run test:extraction` dan `npm run test:evaluate`).

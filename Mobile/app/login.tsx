@@ -17,23 +17,13 @@ import { useAppData } from "@/context/AppDataContext";
 
 export default function LoginScreen() {
   const router = useRouter();
-  const {
-    signIn,
-    enterDemoMode,
-    apiBaseUrl,
-    updateApiBaseUrl,
-    isBackendReachable,
-  } = useAppData();
+  const { signIn, enterDemoMode } = useAppData();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-
-  const [showServerConfig, setShowServerConfig] = useState(false);
-  const [serverUrlDraft, setServerUrlDraft] = useState(apiBaseUrl);
-  const [serverMessage, setServerMessage] = useState("");
 
   const handleLogin = async () => {
     setError("");
@@ -54,16 +44,6 @@ export default function LoginScreen() {
     }
   };
 
-  const handleTestServer = async () => {
-    setServerMessage("Memeriksa koneksi backend...");
-    const ok = await updateApiBaseUrl(serverUrlDraft);
-    setServerMessage(
-      ok
-        ? "✅ Backend dan database berhasil terhubung!"
-        : "⚠️ Server belum terjangkau. Periksa IP atau nyalakan backend (`npm run dev`)."
-    );
-  };
-
   const fillDemoUser = (demoEmail: string) => {
     setEmail(demoEmail);
     setPassword("Password123!");
@@ -78,57 +58,10 @@ export default function LoginScreen() {
         </View>
         <Text style={styles.brand}>PindaiMasa</Text>
         <Text style={styles.tagline}>
-          Kelola masa berlaku SIM, STNK, dan SPPT PBB dengan OCR, Dual-Metric
-          Hybrid Information Extraction & Event Reminder ≤ 1 Tahun
+          Kelola masa berlaku SIM, STNK, dan SPPT PBB secara otomatis &amp;
+          terjadwal.
         </Text>
       </View>
-
-      <View style={styles.statusBanner}>
-        <View
-          style={[
-            styles.dot,
-            isBackendReachable ? styles.dotOnline : styles.dotOffline,
-          ]}
-        />
-        <Text style={styles.statusText}>
-          {isBackendReachable === null
-            ? "Memeriksa status server..."
-            : isBackendReachable
-            ? `Server API Terhubung (${apiBaseUrl})`
-            : `Server API Offline (${apiBaseUrl})`}
-        </Text>
-        <TouchableOpacity
-          onPress={() => {
-            setServerUrlDraft(apiBaseUrl);
-            setShowServerConfig((v) => !v);
-          }}
-        >
-          <Text style={styles.configLink}>Ubah URL</Text>
-        </TouchableOpacity>
-      </View>
-
-      {showServerConfig ? (
-        <View style={styles.serverBox}>
-          <FormField
-            label="Alamat Backend REST API"
-            value={serverUrlDraft}
-            onChangeText={setServerUrlDraft}
-            placeholder="http://192.168.1.10:4000/api"
-            autoCapitalize="none"
-          />
-          <Text style={styles.hint}>
-            Gunakan `http://10.0.2.2:4000/api` untuk Emulator Android atau IP LAN
-            komputer (`http://192.168.x.x:4000/api`) untuk HP Android fisik.
-          </Text>
-          {serverMessage ? (
-            <Text style={styles.serverMsg}>{serverMessage}</Text>
-          ) : null}
-          <SecondaryButton
-            title="Simpan & Uji Koneksi Server"
-            onPress={handleTestServer}
-          />
-        </View>
-      ) : null}
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Masuk Akun</Text>
@@ -204,13 +137,13 @@ export default function LoginScreen() {
       </View>
 
       <View style={styles.offlineCard}>
-        <Text style={styles.offlineTitle}>Uji Tanpa Server / Database?</Text>
+        <Text style={styles.offlineTitle}>Coba Tanpa Akun?</Text>
         <Text style={styles.offlineDesc}>
-          Masuk Mode Demo Lokal untuk mencoba seluruh tampilan, simulasi HIE
-          Levenshtein, dan penjadwalan pengingat di perangkat.
+          Masuk Mode Demo Lokal untuk mencoba pengelolaan dokumen SIM, STNK,
+          SPPT PBB, dan pengingat langsung di perangkat.
         </Text>
         <SecondaryButton
-          title="Masuk Mode Demo Lokal (Offline)"
+          title="Masuk Mode Demo Lokal"
           onPress={enterDemoMode}
         />
       </View>
@@ -238,32 +171,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
     lineHeight: 18,
   },
-  statusBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 12,
-    borderRadius: 12,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    marginBottom: 12,
-    gap: 8,
-  },
-  dot: { width: 9, height: 9, borderRadius: 5 },
-  dotOnline: { backgroundColor: Colors.success },
-  dotOffline: { backgroundColor: Colors.warning },
-  statusText: { flex: 1, color: Colors.text, fontSize: 11, fontWeight: "600" },
-  configLink: { color: Colors.primary, fontSize: 12, fontWeight: "700" },
-  serverBox: {
-    padding: 14,
-    borderRadius: 14,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    marginBottom: 14,
-  },
-  hint: { marginTop: 8, marginBottom: 10, color: Colors.muted, fontSize: 11, lineHeight: 16 },
-  serverMsg: { marginBottom: 10, color: Colors.primaryDark, fontSize: 12, fontWeight: "600" },
   card: {
     padding: 18,
     borderRadius: 18,

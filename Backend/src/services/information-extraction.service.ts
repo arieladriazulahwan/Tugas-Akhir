@@ -556,6 +556,15 @@ function extractLicenseClass(
 
   if (mode === "HYBRID") {
     const lines = text.split("\n");
+    for (let i = 0; i < lines.length - 1; i++) {
+      if (/(?:DRIVING\s+LICEN[CS]E|SURAT\s+IZIN\s+MENGEMUDI)/i.test(lines[i])) {
+        const nextSingle = lines[i + 1].trim().match(/^([A-D](?:\s*I{1,2})?(?:\s+UMUM)?)$/i);
+        if (nextSingle) {
+          return normalizeSimClassToken(nextSingle[1]);
+        }
+      }
+    }
+
     const fuzzyHeader = findLineByFuzzyLabel(lines, [
       "SURAT IZIN MENGEMUDI",
       "DRIVING LICENSE",
@@ -841,9 +850,9 @@ export function extractStnkInformation(
     }
 
     if (!plateNumber) {
-      const standalonePlate = text.match(
-        /\b([A-Z]{1,2})\s+(\d{1,4})\s+([A-Z]{1,3})\b/
-      );
+      const standalonePlate =
+        text.match(/\b([A-Z]{1,2})\s+(\d{3,4})\s+([A-Z]{1,3})\b/) ??
+        text.match(/\b([A-Z]{1,2})\s+(\d{1,4})\s+([A-Z]{2,3})\b/);
       if (standalonePlate) {
         plateNumber = `${standalonePlate[1]} ${standalonePlate[2]} ${standalonePlate[3]}`;
       }
@@ -852,13 +861,21 @@ export function extractStnkInformation(
 
   // 2. Nama Pemilik
   let ownerName: string | null = null;
-  const nameIdx = lines.findIndex((l) => /NAMA\s+PEMILIK\s*[:.]/i.test(l));
+  const nameIdx = lines.findIndex((l) => /NAMA\s+PEMILIK\b/i.test(l));
   if (nameIdx !== -1) {
-    const m = lines[nameIdx].match(/NAMA\s+PEMILIK\s*[:.]\s*(.+)$/i);
-    if (m?.[1]?.trim()) {
-      ownerName = m[1].trim();
+    const m = lines[nameIdx].match(/NAMA\s+PEMILIK(?:\s*[:：.;]+|\s+)(.*)$/i);
+    const candidate = m?.[1]?.replace(/^[:：.;\s]+/, "").trim() || "";
+    if (
+      candidate &&
+      /[A-Za-z0-9]/.test(candidate) &&
+      !/^NAME\s+OF\s+OWNER\b/i.test(candidate)
+    ) {
+      ownerName = candidate;
     } else if (mode === "HYBRID" && nameIdx + 1 < lines.length) {
-      ownerName = lines[nameIdx + 1].trim() || null;
+      const nextCand = lines[nameIdx + 1].replace(/^[:：.;\s]+/, "").trim();
+      if (nextCand && /[A-Za-z0-9]/.test(nextCand)) {
+        ownerName = nextCand;
+      }
     }
   } else if (mode === "HYBRID") {
     const fuzzyOwner = findLineByFuzzyLabel(lines, ["NAMA PEMILIK"]);
@@ -887,9 +904,17 @@ export function extractStnkInformation(
   if (brandLine) {
     const m = brandLine.match(/MERK\s*[\/&]\s*T(?:IPE|YPE)\s*[:.]\s*(.+)$/i);
     if (m?.[1]?.trim()) brandType = m[1].trim();
-  } else if (mode === "HYBRID") {
-    const fuzzyBrand = findLineByFuzzyLabel(lines, ["MERK / TYPE", "MERK / TIPE", "MERK TYPE"]);
-    brandType = extractWithCrossLineFallback(fuzzyBrand);
+  } else {
+    const merkOnly = lines.find((l) => /^MERK\s*[:.]/i.test(l));
+    const tipeOnly = lines.find((l) => /^T(?:IPE|YPE)\s*[:.]/i.test(l));
+    const mVal = merkOnly?.match(/^MERK\s*[:.]\s*(.+)$/i)?.[1]?.trim();
+    const tVal = tipeOnly?.match(/^T(?:IPE|YPE)\s*[:.]\s*(.+)$/i)?.[1]?.trim();
+    if (mVal || tVal) {
+      brandType = [mVal, tVal].filter(Boolean).join(" / ");
+    } else if (mode === "HYBRID") {
+      const fuzzyBrand = findLineByFuzzyLabel(lines, ["MERK / TYPE", "MERK / TIPE", "MERK TYPE"]);
+      brandType = extractWithCrossLineFallback(fuzzyBrand);
+    }
   }
 
   // 5. Jenis / Model Kendaraan
@@ -969,14 +994,33 @@ export function extractStnkInformation(
   }
 
   // 11. Tanggal Pajak Tahunan (PKB / Jatuh Tempo Pajak)
+  const isSkpdSheet =
+    /KETETAPAN\s+PAJAK\s+DAERAH|SWDKLLJ|NO\.?\s*SKUM|KOHIR|PKB\s+TERAKHIR|PEMBAHARUAN\s+STNK/i.test(
+      text
+    ) &&
+    !/SURAT\s+TANDA\s+NOMOR\s+KENDARAAN|VEHICLE\s+REGISTRATION\s+CERTIFICATE|DATE\s+OF\s+EXPIRE/i.test(
+      text
+    );
+
   let annualDueDate: string | null = null;
-  const pkbIdx = lines.findIndex((l) =>
-    /(?:TANGGAL\s*PEMBAYARAN|JATUH\s*TEMPO|MASA\s*PAJAK|PKB|TETAPAN)\s*[:.]/i.test(l)
+  const pkbIdx = lines.findIndex(
+    (l) =>
+      !/(?:PKB\s+TERAKHIR|DITETAPKAN)/i.test(l) &&
+      /(?:TANGGAL\s*PEMBAYARAN|JATUH\s*TEMPO|MASA\s*PAJAK|PKB|TETAPAN)\s*[:.]/i.test(l)
   );
   if (pkbIdx !== -1) {
     annualDueDate = findDate(lines[pkbIdx], mode);
     if (!annualDueDate && mode === "HYBRID" && pkbIdx + 1 < lines.length) {
       annualDueDate = findDate(lines[pkbIdx + 1], mode);
+    }
+  } else if (isSkpdSheet) {
+    const skpdDueIdx = lines.findIndex((l) => /BERLAKU\s*SAMPAI/i.test(l));
+    if (skpdDueIdx !== -1) {
+      annualDueDate =
+        findDate(lines[skpdDueIdx], mode) ??
+        (mode === "HYBRID" && skpdDueIdx + 1 < lines.length
+          ? findDate(lines[skpdDueIdx + 1], mode)
+          : null);
     }
   } else if (mode === "HYBRID") {
     const fuzzyPkb = findLineByFuzzyLabel(lines, [
@@ -989,6 +1033,7 @@ export function extractStnkInformation(
     ]);
     if (
       fuzzyPkb &&
+      !/PKB\s+TERAKHIR|DITETAPKAN/i.test(fuzzyPkb.line) &&
       !(
         /BERLAKU\s*(?:SAMPAI|S\/D|HINGGA)|MASA\s*BERLAKU\s*STNK/i.test(fuzzyPkb.line) &&
         !/PKB|PAJAK|SKPD/i.test(fuzzyPkb.line)
@@ -1003,25 +1048,30 @@ export function extractStnkInformation(
 
   // 12. Tanggal Berlaku STNK 5 Tahun (Berlaku Sampai)
   let expiryDate: string | null = null;
-  const expiryIdx = lines.findIndex((l) =>
-    /(?:BERLAKU\s*SAMPAI|MASA\s*BERLAKU\s*STNK)\s*[:.]/i.test(l)
-  );
-  if (expiryIdx !== -1) {
-    expiryDate = findDate(lines[expiryIdx], mode);
-    if (!expiryDate && mode === "HYBRID" && expiryIdx + 1 < lines.length) {
-      expiryDate = findDate(lines[expiryIdx + 1], mode);
-    }
-  } else if (mode === "HYBRID") {
-    const fuzzyExp = findLineByFuzzyLabel(lines, [
-      "BERLAKU SAMPAI",
-      "MASA BERLAKU STNK",
-      "BERLAKU S/D",
-    ]);
-    if (fuzzyExp) {
-      expiryDate =
-        findDate(fuzzyExp.valuePart, mode) ??
-        findDate(fuzzyExp.line, mode) ??
-        (fuzzyExp.nextLine ? findDate(fuzzyExp.nextLine, mode) : null);
+  if (!isSkpdSheet) {
+    const expiryIdx = lines.findIndex((l) =>
+      /(?:BERLAKU\s*SAMPAI(?:\s*\/\s*DATE\s+OF\s+EXPIRE?)?|MASA\s*BERLAKU\s*STNK|DATE\s+OF\s+EXPIRE?)\s*[:.]?/i.test(
+        l
+      )
+    );
+    if (expiryIdx !== -1) {
+      expiryDate = findDate(lines[expiryIdx], mode);
+      if (!expiryDate && mode === "HYBRID" && expiryIdx + 1 < lines.length) {
+        expiryDate = findDate(lines[expiryIdx + 1], mode);
+      }
+    } else if (mode === "HYBRID") {
+      const fuzzyExp = findLineByFuzzyLabel(lines, [
+        "BERLAKU SAMPAI",
+        "BERLAKU SAMPAI / DATE OF EXPIRE",
+        "MASA BERLAKU STNK",
+        "BERLAKU S/D",
+      ]);
+      if (fuzzyExp && !/PKB\s+TERAKHIR|DITETAPKAN/i.test(fuzzyExp.line)) {
+        expiryDate =
+          findDate(fuzzyExp.valuePart, mode) ??
+          findDate(fuzzyExp.line, mode) ??
+          (fuzzyExp.nextLine ? findDate(fuzzyExp.nextLine, mode) : null);
+      }
     }
   }
 
@@ -1030,13 +1080,14 @@ export function extractStnkInformation(
     if (!annualDueDate && dateRoles.best_by_role.STNK_PKB_ANNUAL) {
       annualDueDate = dateRoles.best_by_role.STNK_PKB_ANNUAL.iso_date;
     }
-    if (!expiryDate && dateRoles.best_by_role.FIVE_YEAR_EXPIRY) {
+    if (!expiryDate && !isSkpdSheet && dateRoles.best_by_role.FIVE_YEAR_EXPIRY) {
       expiryDate = dateRoles.best_by_role.FIVE_YEAR_EXPIRY.iso_date;
     }
 
-    if (!annualDueDate || !expiryDate) {
+    if (!annualDueDate || (!expiryDate && !isSkpdSheet)) {
       const datesFound: string[] = [];
       for (const line of lines) {
+        if (/PKB\s+TERAKHIR|DITETAPKAN/i.test(line)) continue;
         const d = findDate(line, mode);
         if (
           d &&
@@ -1050,10 +1101,35 @@ export function extractStnkInformation(
 
       if (datesFound.length >= 2) {
         datesFound.sort();
-        if (!annualDueDate) annualDueDate = datesFound[0];
-        if (!expiryDate) expiryDate = datesFound[datesFound.length - 1];
-      } else if (datesFound.length === 1 && !expiryDate) {
-        expiryDate = datesFound[0];
+        if (!annualDueDate) {
+          annualDueDate = isSkpdSheet ? datesFound[datesFound.length - 1] : datesFound[0];
+        }
+        if (!expiryDate && !isSkpdSheet) expiryDate = datesFound[datesFound.length - 1];
+      } else if (datesFound.length === 1) {
+        if (isSkpdSheet && !annualDueDate) {
+          annualDueDate = datesFound[0];
+        } else if (!expiryDate && !isSkpdSheet) {
+          expiryDate = datesFound[0];
+        }
+      }
+    }
+
+    if (isSkpdSheet) {
+      const skpdCandidates = lines
+        .filter((line) => !/PKB\s+TERAKHIR|DITETAPKAN/i.test(line))
+        .map((line) => findDate(line, mode))
+        .filter((d): d is string => Boolean(d))
+        .filter(
+          (d) =>
+            dateRoles.candidates.find((c) => c.iso_date === d)?.predicted_role !==
+            "NON_EXPIRY_DATE"
+        );
+      if (skpdCandidates.length > 0) {
+        skpdCandidates.sort();
+        const latestSkpdDue = skpdCandidates[skpdCandidates.length - 1];
+        if (!annualDueDate || latestSkpdDue > annualDueDate) {
+          annualDueDate = latestSkpdDue;
+        }
       }
     }
 
@@ -1134,6 +1210,15 @@ function formatNop18Digits(rawDigits: string): string | null {
   )}.${digits.slice(10, 13)}-${digits.slice(13, 17)}.${digits.slice(17, 18)}`;
 }
 
+function isPbbSectionHeader(candidate: string | null): boolean {
+  if (!candidate) return true;
+  const upper = candidate.trim().toUpperCase();
+  if (!upper) return true;
+  return /^(?:LETAK\s+OBJEK|NAMA\s+DAN\s+ALAMA\w*|NAMA\s*(?:DAN\s+ALAMA\w*\s*)?(?:WAJIB\s*)?PAJAK|OBJEK\s+PAJAK|NPWP|NO\.?\s*SPPT|LUAS\s*\(|KELAS\s*\||NJOP\b)/.test(
+    upper
+  );
+}
+
 function getPbbField(
   lines: string[],
   labelPattern: RegExp,
@@ -1142,7 +1227,7 @@ function getPbbField(
 ): string | null {
   for (let i = 0; i < lines.length; i++) {
     const match = lines[i].match(labelPattern);
-    if (match?.[1]?.trim()) {
+    if (match?.[1]?.trim() && !isPbbSectionHeader(match[1])) {
       return match[1].trim();
     }
     if (
@@ -1150,7 +1235,8 @@ function getPbbField(
       match &&
       !match[1]?.trim() &&
       i + 1 < lines.length &&
-      lines[i + 1].trim()
+      lines[i + 1].trim() &&
+      !isPbbSectionHeader(lines[i + 1])
     ) {
       return lines[i + 1].trim();
     }
@@ -1158,7 +1244,10 @@ function getPbbField(
 
   if (mode === "HYBRID" && fuzzyLabels.length > 0) {
     const fuzzy = findLineByFuzzyLabel(lines, fuzzyLabels);
-    return extractWithCrossLineFallback(fuzzy);
+    const val = extractWithCrossLineFallback(fuzzy);
+    if (val && !isPbbSectionHeader(val)) {
+      return val;
+    }
   }
 
   return null;
@@ -1193,7 +1282,12 @@ export function extractPbbInformation(
   }
   if (!nop && usesDigitNormalization(mode)) {
     if (mode === "HYBRID") {
-      const fuzzyNop = findLineByFuzzyLabel(lines, ["NOP", "NOMOR OBJEK PAJAK"]);
+      const fuzzyNop = findLineByFuzzyLabel(lines, [
+        "NOP",
+        "NO SPPT NOP",
+        "NO. SPPT(NOP)",
+        "NOMOR OBJEK PAJAK",
+      ]);
       const rawNop = extractWithCrossLineFallback(fuzzyNop);
       if (rawNop) {
         nop = formatNop18Digits(normalizeOcrDigits(rawNop));
@@ -1212,7 +1306,7 @@ export function extractPbbInformation(
   // 2. Tahun Pajak
   let taxYear: string | null = null;
   const yearLine = lines.find((l) =>
-    /(?:TAHUN\s+PAJAK|SPPT\s+PBB\s+TAHUN|PAJAK\s+TAHUN|PAJAK\s+BUMI\s+DAN\s+BANGUNAN\s+TAHUN)/i.test(
+    /(?:TAHUN\s+PAJAK|SPPT\s+PBB\s+TAHUN|PAJAK\s+TAHUN|PAJAK\s+BUMI.*TAHUN|SPPT\s+TAHUN)/i.test(
       l
     )
   );
@@ -1243,8 +1337,8 @@ export function extractPbbInformation(
   // 3. Nama Wajib Pajak
   const taxpayerName = getPbbField(
     lines,
-    /^(?:NAMA\s+WAJIB\s+PAJAK|WAJIB\s+PAJAK|NAMA\s+WP)\s*[:.]?\s*(.*)$/i,
-    ["NAMA WAJIB PAJAK", "WAJIB PAJAK", "NAMA WP"],
+    /^(?:NAMA\s+(?:DAN\s+ALAMAT\s+)?WAJIB\s+PAJAK|WAJIB\s+PAJAK|NAMA\s+WP)\s*[:.]?\s*(.*)$/i,
+    ["NAMA WAJIB PAJAK", "NAMA DAN ALAMAT WAJIB PAJAK", "WAJIB PAJAK", "NAMA WP"],
     mode
   );
 
@@ -1258,12 +1352,20 @@ export function extractPbbInformation(
   const objectAddress = rawObjAddr ? cleanAddress(rawObjAddr) : null;
 
   // 5. Nominal PBB Terhutang
-  const taxAmount = getPbbField(
+  let taxAmount = getPbbField(
     lines,
-    /^(?:PBB\s+YANG\s+HARUS\s+DIBAYAR|YANG\s+HARUS\s+DIBAYAR|PAJAK\s+TERHUTANG)\s*[:.]?\s*(.*)$/i,
-    ["PBB YANG HARUS DIBAYAR", "YANG HARUS DIBAYAR", "PAJAK TERHUTANG"],
+    /^(?:(?:PAJAK\s+BUMI\s+DAN\s+BANGUNAN\s+)?YANG\s+HARUS\s+DIBAYAR|PBB\s+YANG\s+HARUS\s+DIBAYAR|PAJAK\s+TERHUTANG)\s*(?:\(\s*R[pP]\s*\))?\s*[:.]?\s*(.*)$/i,
+    [
+      "PBB YANG HARUS DIBAYAR",
+      "PAJAK BUMI DAN BANGUNAN YANG HARUS DIBAYAR",
+      "YANG HARUS DIBAYAR",
+      "PAJAK TERHUTANG",
+    ],
     mode
   );
+  if (taxAmount && /^\d[\d.]{3,}$/.test(taxAmount.trim())) {
+    taxAmount = `Rp ${taxAmount.trim()}`;
+  }
 
   // 6. Tanggal Penetapan / Terbit (NON_EXPIRY_DATE — dipisahkan agar tidak tertukar jatuh tempo)
   let issueDate: string | null = null;

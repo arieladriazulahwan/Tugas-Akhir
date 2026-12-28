@@ -29,7 +29,6 @@ import {
 import {
   initializeNotificationsHandler,
   syncDeviceScheduledNotifications,
-  triggerTestLocalNotification,
 } from "@/services/notifications";
 import {
   clearAuthSession,
@@ -39,7 +38,6 @@ import {
   loadCachedDocuments,
   loadOfflineModeFlag,
   loadPreferences,
-  saveApiBaseUrl,
   saveAuthSession,
   saveCachedDocuments,
   saveOfflineModeFlag,
@@ -48,7 +46,6 @@ import {
 import type {
   DocumentCategory,
   DocumentRecord,
-  ExtractionMode,
   OcrScanPayload,
   ReminderRecord,
   ReminderStatus,
@@ -57,7 +54,6 @@ import type {
 import {
   buildOfflineSampleOcrResult,
   generateLocalFullReminders,
-  type OfflineSampleKey,
 } from "@/utils/documents";
 
 const DEMO_USER: UserProfile = {
@@ -73,8 +69,6 @@ type AppDataValue = {
   isOfflineDemo: boolean;
   user: UserProfile | null;
   token: string | null;
-  apiBaseUrl: string;
-  isBackendReachable: boolean | null;
 
   // Data
   documents: DocumentRecord[];
@@ -87,16 +81,12 @@ type AppDataValue = {
   setRemindersEnabled: (enabled: boolean) => void;
   compactView: boolean;
   setCompactView: (enabled: boolean) => void;
-  extractionMode: ExtractionMode;
-  setExtractionMode: (mode: ExtractionMode) => void;
 
   // Auth actions
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (name: string, email: string, password: string) => Promise<void>;
   enterDemoMode: () => Promise<void>;
   signOut: () => Promise<void>;
-  updateApiBaseUrl: (url: string) => Promise<boolean>;
-  testServerConnection: (overrideUrl?: string) => Promise<boolean>;
 
   // Data actions
   refreshAll: () => Promise<void>;
@@ -126,12 +116,9 @@ type AppDataValue = {
     mimeType?: string;
     webFile?: File | null;
     documentType?: DocumentCategory | "AUTO";
-    extractionMode?: ExtractionMode;
   }) => Promise<OcrScanPayload>;
-  runSampleOcr: (sampleKey: OfflineSampleKey) => OcrScanPayload;
   markReminderStatus: (id: string, status: ReminderStatus) => Promise<void>;
   markDueRemindersSent: () => Promise<number>;
-  sendTestNotification: () => Promise<{ delivered: boolean; detail: string }>;
 };
 
 const AppDataContext = createContext<AppDataValue | null>(null);
@@ -142,9 +129,6 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [isOfflineDemo, setIsOfflineDemo] = useState(false);
   const [apiBaseUrl, setApiBaseUrl] = useState(getDefaultApiBaseUrl());
-  const [isBackendReachable, setIsBackendReachable] = useState<boolean | null>(
-    null
-  );
 
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
   const [reminders, setReminders] = useState<ReminderRecord[]>([]);
@@ -154,24 +138,20 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
   const [remindersEnabled, setRemindersEnabledState] = useState(true);
   const [compactView, setCompactViewState] = useState(false);
-  const [extractionMode, setExtractionModeState] =
-    useState<ExtractionMode>("HYBRID");
 
   const persistPrefs = useCallback(
     async (
       next: Partial<{
         remindersEnabled: boolean;
         compactView: boolean;
-        extractionMode: ExtractionMode;
       }>
     ) => {
       await savePreferences({
         remindersEnabled: next.remindersEnabled ?? remindersEnabled,
         compactView: next.compactView ?? compactView,
-        extractionMode: next.extractionMode ?? extractionMode,
       });
     },
-    [remindersEnabled, compactView, extractionMode]
+    [remindersEnabled, compactView]
   );
 
   const setRemindersEnabled = useCallback(
@@ -186,14 +166,6 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     (enabled: boolean) => {
       setCompactViewState(enabled);
       void persistPrefs({ compactView: enabled });
-    },
-    [persistPrefs]
-  );
-
-  const setExtractionMode = useCallback(
-    (mode: ExtractionMode) => {
-      setExtractionModeState(mode);
-      void persistPrefs({ extractionMode: mode });
     },
     [persistPrefs]
   );
@@ -222,7 +194,6 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         ]);
         setDocuments(docs);
         setReminders(rems);
-        setIsBackendReachable(true);
         await saveCachedDocuments(docs);
       } finally {
         setIsLoadingData(false);
@@ -247,10 +218,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         setApiBaseUrl(loadedUrl);
         setRemindersEnabledState(prefs.remindersEnabled);
         setCompactViewState(prefs.compactView);
-        setExtractionModeState(prefs.extractionMode);
 
         const healthy = await checkBackendHealth(loadedUrl);
-        setIsBackendReachable(healthy);
 
         if (session.token && healthy) {
           try {
@@ -290,25 +259,6 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       }
     })();
   }, [loadFromServer]);
-
-  const testServerConnection = useCallback(
-    async (overrideUrl?: string) => {
-      const targetUrl = (overrideUrl ?? apiBaseUrl).trim().replace(/\/+$/, "");
-      const ok = await checkBackendHealth(targetUrl);
-      setIsBackendReachable(ok);
-      return ok;
-    },
-    [apiBaseUrl]
-  );
-
-  const updateApiBaseUrl = useCallback(async (url: string) => {
-    const clean = url.trim().replace(/\/+$/, "");
-    setApiBaseUrl(clean);
-    await saveApiBaseUrl(clean);
-    const ok = await checkBackendHealth(clean);
-    setIsBackendReachable(ok);
-    return ok;
-  }, []);
 
   const signIn = useCallback(
     async (email: string, password: string) => {
@@ -545,28 +495,20 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       mimeType?: string;
       webFile?: File | null;
       documentType?: DocumentCategory | "AUTO";
-      extractionMode?: ExtractionMode;
     }): Promise<OcrScanPayload> => {
-      const mode = params.extractionMode ?? extractionMode;
       if (token && !isOfflineDemo) {
         return scanOcrApi(apiBaseUrl, token, {
           ...params,
-          extractionMode: mode,
+          extractionMode: "HYBRID",
         });
       }
       const cat =
         params.documentType && params.documentType !== "AUTO"
           ? params.documentType
           : "SIM";
-      return buildOfflineSampleOcrResult(`${cat}_CLEAN`, mode);
+      return buildOfflineSampleOcrResult(`${cat}_CLEAN`, "HYBRID");
     },
-    [apiBaseUrl, extractionMode, isOfflineDemo, token]
-  );
-
-  const runSampleOcr = useCallback(
-    (sampleKey: OfflineSampleKey) =>
-      buildOfflineSampleOcrResult(sampleKey, extractionMode),
-    [extractionMode]
+    [apiBaseUrl, isOfflineDemo, token]
   );
 
   const markReminderStatus = useCallback(
@@ -608,11 +550,6 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     return count;
   }, [apiBaseUrl, isOfflineDemo, loadFromServer, token]);
 
-  const sendTestNotification = useCallback(async () => {
-    const nextPending = reminders.find((r) => r.status === "PENDING");
-    return triggerTestLocalNotification(nextPending);
-  }, [reminders]);
-
   const isAuthenticated = Boolean(token || isOfflineDemo);
 
   const value = useMemo<AppDataValue>(
@@ -622,8 +559,6 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       isOfflineDemo,
       user,
       token,
-      apiBaseUrl,
-      isBackendReachable,
       documents,
       reminders,
       isLoadingData,
@@ -632,14 +567,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       setRemindersEnabled,
       compactView,
       setCompactView,
-      extractionMode,
-      setExtractionMode,
       signIn,
       signUp,
       enterDemoMode,
       signOut,
-      updateApiBaseUrl,
-      testServerConnection,
       refreshAll,
       fetchDocumentDetail,
       createManualDocument,
@@ -647,10 +578,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       updateDocument,
       deleteDocument,
       scanImageWithOcr,
-      runSampleOcr,
       markReminderStatus,
       markDueRemindersSent,
-      sendTestNotification,
     }),
     [
       authReady,
@@ -658,8 +587,6 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       isOfflineDemo,
       user,
       token,
-      apiBaseUrl,
-      isBackendReachable,
       documents,
       reminders,
       isLoadingData,
@@ -668,14 +595,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       setRemindersEnabled,
       compactView,
       setCompactView,
-      extractionMode,
-      setExtractionMode,
       signIn,
       signUp,
       enterDemoMode,
       signOut,
-      updateApiBaseUrl,
-      testServerConnection,
       refreshAll,
       fetchDocumentDetail,
       createManualDocument,
@@ -683,10 +606,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       updateDocument,
       deleteDocument,
       scanImageWithOcr,
-      runSampleOcr,
       markReminderStatus,
       markDueRemindersSent,
-      sendTestNotification,
     ]
   );
 

@@ -84,6 +84,9 @@ const LIFETIME_DOC_RULES: { label: string; pattern: RegExp; weight: number }[] =
   { label: "KARTU TANDA PENDUDUK", pattern: /KARTU\s+TANDA\s+PENDUDUK/i, weight: 12 },
   { label: "SEUMUR HIDUP", pattern: /SEUMUR\s+H[I1]DUP/i, weight: 14 },
   { label: "NIK 16 DIGIT", pattern: /\bN[I1]K\b\s*[:.]?\s*[0-9OIlSBG]{16}/i, weight: 12 },
+  { label: "PROVINSI KTP", pattern: /\bPROVINSI\b[\s\S]{0,60}(?:\bKABUPATEN\b|\bKOTA\b)/i, weight: 8 },
+  { label: "LABEL NIK", pattern: /\bN[I1]K\b/i, weight: 7 },
+  { label: "JENIS KELAMIN & AGAMA", pattern: /JENIS\s*KELAM[I1]N[\s\S]{0,220}\bAGAMA\b/i, weight: 8 },
   { label: "STATUS PERKAWINAN", pattern: /STATUS\s+PERKAW[I1]NAN/i, weight: 6 },
   { label: "GOLONGAN DARAH", pattern: /GOL(?:ONGAN)?\.?\s*DARAH/i, weight: 5 },
   { label: "KEWARGANEGARAAN WNI", pattern: /KEWARGANEGARAAN.*\bWNI\b|\bWNI\b/i, weight: 6 },
@@ -199,12 +202,13 @@ const DATE_ROLE_RULES: Record<DateRoleClass, FeatureRule[]> = {
     { pattern: /TAHUNAN|SAMSAT/i, weight: 3 },
   ],
   FIVE_YEAR_EXPIRY: [
-    { pattern: /BERLAKU\s*(?:SAMPAI|HINGGA|S\s*\/\s*D)|MASA\s*BERLAKU|VALID\s*UNTIL/i, weight: 10 },
-    { pattern: /SURAT\s+IZIN\s+MENGEMUDI|STNK|DRIVING\s+LICEN[CS]E/i, weight: 4 },
+    { pattern: /BERLAKU\s*(?:SAMPAI|HINGGA|S\s*\/\s*D)|DATE\s+OF\s+EXPIRE?|MASA\s*BERLAKU|VALID\s*UNTIL/i, weight: 10 },
+    { pattern: /SURAT\s+IZIN\s+MENGEMUDI|STNK|DRIVING\s+LICEN[CS]E|VEHICLE\s+REGISTRATION/i, weight: 4 },
   ],
   NON_EXPIRY_DATE: [
     { pattern: /TEMPAT\s*\/?\s*T(?:GL|ANGGAL)\s*LAHIR|\bTGL\s*LAHIR|\bTTL\b/i, weight: 10 },
-    { pattern: /DITETAPKAN|TANGGAL\s*(?:TERBIT|CETAK|PENGESAHAN)|TGL\.?\s*TERBIT/i, weight: 9 },
+    { pattern: /DITETAPKAN|TANGGAL\s*(?:TERBIT|CETAK|PENGESAHAN)|TGL\.?\s*TERBIT|PKB\s+TERAKHIR/i, weight: 10 },
+    { pattern: /\b[A-Z]{3,20},\s+\d{1,2}\s+[A-Z]{3,9}\s+\d{4}\b/i, weight: 9 },
     { pattern: /^\s*2\s*[.)]\s*/i, weight: 7 },
   ],
 };
@@ -291,6 +295,14 @@ export function classifyDateRoles(
     .filter(Boolean);
 
   const inferredDocType = docTypeHint ?? classifyDocumentText(rawText).predicted_type;
+  const isSkpdSheet =
+    inferredDocType === "STNK" &&
+    /KETETAPAN\s+PAJAK\s+DAERAH|SWDKLLJ|NO\.?\s*SKUM|KOHIR|PKB\s+TERAKHIR|PEMBAHARUAN\s+STNK/i.test(
+      rawText
+    ) &&
+    !/SURAT\s+TANDA\s+NOMOR\s+KENDARAAN|VEHICLE\s+REGISTRATION\s+CERTIFICATE|DATE\s+OF\s+EXPIRE/i.test(
+      rawText
+    );
   const candidates: DateRoleCandidate[] = [];
 
   const datePattern =
@@ -335,6 +347,8 @@ export function classifyDateRoles(
         scores.PBB_ANNUAL_DUE += 5;
       } else if (inferredDocType === "STNK" && /JATUH\s*TEMPO/i.test(contextWithPrev)) {
         scores.STNK_PKB_ANNUAL += 5;
+      } else if (isSkpdSheet && /BERLAKU\s*SAMPAI/i.test(contextWithPrev)) {
+        scores.STNK_PKB_ANNUAL += 12;
       } else if (inferredDocType === "SIM" && scores.FIVE_YEAR_EXPIRY > 0) {
         scores.FIVE_YEAR_EXPIRY += 3;
       }

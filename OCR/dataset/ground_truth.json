@@ -1,6 +1,6 @@
 {
   "project": "PindaiMasa",
-  "note": "Dataset spesimen sintetis bebas PII (SIM, STNK, SPPT PBB-P2) berpenanda SPESIMEN RISET dengan source-item split 50/10/40.",
+  "note": "Dataset spesimen sintetis bebas PII meniru tata letak dokumen asli IMG.zip (SIM Korlantas, STNK 2-kolom/SKPD, SPPT PBB-P2) berpenanda SPESIMEN RISET dengan source-item split 50/10/40.",
   "total_source_documents": 150,
   "total_images_with_augmentations": 600,
   "documents": [
@@ -13,10 +13,10 @@
       "gt_txt_relpath": "sim/sim-001_train.gt.txt",
       "expected_fields": {
         "licenseClass": "A",
-        "licenseNumber": "3100-7501-000100",
+        "licenseNumber": "2400-7501-000100",
         "fullName": "ANDI SANTOSO",
         "dateOfBirth": "1975-01-01",
-        "expiryDate": "2027-01-05"
+        "expiryDate": "2027-01-09"
       }
     },
     {
@@ -28,10 +28,10 @@
       "gt_txt_relpath": "sim/sim-002_train.gt.txt",
       "expected_fields": {
         "licenseClass": "C",
-        "licenseNumber": "3117-7704-000101",
+        "licenseNumber": "2417-7704-000101",
         "fullName": "AYU NUGROHO",
         "dateOfBirth": "1977-04-06",
-        "expiryDate": "2029-06-11"
+        "expiryDate": "2029-06-15"
       }
     },
     {
@@ -43,10 +43,10 @@
       "gt_txt_relpath": "sim/sim-003_train.gt.txt",
       "expected_fields": {
         "licenseClass": "C",
-        "licenseNumber": "3134-7907-000102",
+        "licenseNumber": "2434-7907-000102",
         "fullName": "BUDI SYAM",
         "dateOfBirth": "1979-07-11",
-        "expiryDate": "2029-06-11"
+        "expiryDate": "2029-06-15"
       }
     },
     {
@@ -58,10 +58,10 @@
       "gt_txt_relpath": "sim/sim-004_train.gt.txt",
       "expected_fields": {
         "licenseClass": "A",
-        "licenseNumber": "3151-8110-000103",
+        "licenseNumber": "2451-8110-000103",
         "fullName": "DEWI PRATAMA",
         "dateOfBirth": "1981-10-16",
-        "expiryDate": "2028-03-18"
+        "expiryDate": "2028-03-22"
       }
     },
     {
@@ -73,10 +73,10 @@
       "gt_txt_relpath": "sim/sim-005_train.gt.txt",
       "expected_fields": {
         "licenseClass": "B I",
-        "licenseNumber": "3168-8301-000104",
+        "licenseNumber": "2468-8301-000104",
         "fullName": "DEDI HIDAYAT",
         "dateOfBirth": "1983-01-21",
-        "expiryDate": "2030-12-13"
+        "expiryDate": "2030-12-17"
       }
     },
     {
@@ -88,10 +88,10 @@
       "gt_txt_relpath": "sim/sim-006_train.gt.txt",
       "expected_fields": {
         "licenseClass": "A",
-        "licenseNumber": "3185-8504-000105",
+        "licenseNumber": "2485-8504-000105",
         "fullName": "FITRI KUSUMAWATI",
         "dateOfBirth": "1985-04-26",
-        "expiryDate": "2028-03-18"
+        "expiryDate": "2028-03-22"
       }
     },
     {
@@ -103,10 +103,10 @@
       "gt_txt_relpath": "sim/sim-007_train.gt.txt",
       "expected_fields": {
         "licenseClass": "C",
-        "licenseNumber": "3202-8707-000106",
+        "licenseNumber": "2502-8707-000106",
         "fullName": "FAJAR MAHENDRA",
         "dateOfBirth": "1987-07-04",
-        "expiryDate": "2029-06-11"
+        "expiryDate": "2029-06-15"
       }
     },
     {
@@ -118,10 +118,10 @@
       "gt_txt_relpath": "sim/sim-008_train.gt.txt",
       "expected_fields": {
         "licenseClass": "C",
-        "licenseNumber": "3219-8910-000107",
+        "licenseNumber": "2519-8910-000107",
         "fullName": "INTAN WIJAYA",
         "dateOfBirth": "1989-10-09",
-        "expiryDate": "2027-04-23"
+        "expiryDate": "2027-04-27"
       }
     },
     {
@@ -133,10 +133,10 @@
       "gt_txt_relpath": "sim/sim-009_train.gt.txt",
       "expected_fields": {
         "licenseClass": "A",
-        "licenseNumber": "3236-9101-000108",
+        "licenseNumber": "2536-9101-000108",
         "fullName": "HENDRA RAHMAWATI",
         "dateOfBirth": "1991-01-14",
-        "expiryDate": "2027-01-05"
+        "expiryDate": "2027-01-09"
       }
     },
     {
@@ -148,10 +148,10 @@
       "gt_txt_relpath": "sim/sim-010_train.gt.txt",
       "expected_fields": {
         "licenseClass": "B I",
-        "licenseNumber": "3253-9304-000109",
+        "licenseNumber": "2553-9304-000109",
         "fullName": "LESTARI NASUTION",
         "dateOfBirth": "1993-04-19",
-        "expiryDate": "2027-04-23"
+        "expiryDate": "2027-04-27"
       }
     },
     {
@@ -163,10 +163,10 @@
       "gt_txt_relpath": "sim/sim-011_train.gt.txt",
       "expected_fields": {
         "licenseClass": "A",
-        "licenseNumber": "3270-9507-000110",
+        "licenseNumber": "2570-9507-000110",
         "fullName": "JOKO SANTOSO",
         "dateOfBirth": "1995-07-24",
-        "expiryDate": "2027-04-23"
+        "expiryDate": "2027-04-27"
       }
     },
     {
@@ -178,10 +178,10 @@
       "gt_txt_relpath": "sim/sim-012_train.gt.txt",
       "expected_fields": {
         "licenseClass": "C",
-        "licenseNumber": "3287-9710-000111",
+        "licenseNumber": "2587-9710-000111",
         "fullName": "MAYA NUGROHO",
         "dateOfBirth": "1997-10-02",
-        "expiryDate": "2028-03-18"
+        "expiryDate": "2028-03-22"
       }
     },
     {
@@ -193,10 +193,10 @@
       "gt_txt_relpath": "sim/sim-013_train.gt.txt",
       "expected_fields": {
         "licenseClass": "C",
-        "licenseNumber": "3304-9901-000112",
+        "licenseNumber": "2604-9901-000112",
         "fullName": "RIZKY SYAM",
         "dateOfBirth": "1999-01-07",
-        "expiryDate": "2027-01-05"
+        "expiryDate": "2027-01-09"
       }
     },
     {
@@ -208,10 +208,10 @@
       "gt_txt_relpath": "sim/sim-014_train.gt.txt",
       "expected_fields": {
         "licenseClass": "A",
-        "licenseNumber": "3321-0104-000113",
+        "licenseNumber": "2621-0104-000113",
         "fullName": "NINA PRATAMA",
         "dateOfBirth": "2001-04-12",
-        "expiryDate": "2029-06-11"
+        "expiryDate": "2029-06-15"
       }
     },
     {
@@ -223,10 +223,10 @@
       "gt_txt_relpath": "sim/sim-015_train.gt.txt",
       "expected_fields": {
         "licenseClass": "B I",
-        "licenseNumber": "3338-7607-000114",
+        "licenseNumber": "2638-7607-000114",
         "fullName": "TARIQ HIDAYAT",
         "dateOfBirth": "1976-07-17",
-        "expiryDate": "2027-04-23"
+        "expiryDate": "2027-04-27"
       }
     },
     {
@@ -238,10 +238,10 @@
       "gt_txt_relpath": "sim/sim-016_train.gt.txt",
       "expected_fields": {
         "licenseClass": "A",
-        "licenseNumber": "3355-7810-000115",
+        "licenseNumber": "2655-7810-000115",
         "fullName": "PUTRI KUSUMAWATI",
         "dateOfBirth": "1978-10-22",
-        "expiryDate": "2030-12-13"
+        "expiryDate": "2030-12-17"
       }
     },
     {
@@ -253,10 +253,10 @@
       "gt_txt_relpath": "sim/sim-017_train.gt.txt",
       "expected_fields": {
         "licenseClass": "C",
-        "licenseNumber": "3372-8001-000116",
+        "licenseNumber": "2672-8001-000116",
         "fullName": "WAHYU MAHENDRA",
         "dateOfBirth": "1980-01-27",
-        "expiryDate": "2027-01-05"
+        "expiryDate": "2027-01-09"
       }
     },
     {
@@ -268,10 +268,10 @@
       "gt_txt_relpath": "sim/sim-018_train.gt.txt",
       "expected_fields": {
         "licenseClass": "C",
-        "licenseNumber": "3389-8204-000117",
+        "licenseNumber": "2689-8204-000117",
         "fullName": "RINA WIJAYA",
         "dateOfBirth": "1982-04-05",
-        "expiryDate": "2028-03-18"
+        "expiryDate": "2028-03-22"
       }
     },
     {
@@ -283,10 +283,10 @@
       "gt_txt_relpath": "sim/sim-019_train.gt.txt",
       "expected_fields": {
         "licenseClass": "A",
-        "licenseNumber": "3406-8407-000118",
+        "licenseNumber": "2706-8407-000118",
         "fullName": "ZULFIKAR RAHMAWATI",
         "dateOfBirth": "1984-07-10",
-        "expiryDate": "2028-03-18"
+        "expiryDate": "2028-03-22"
       }
     },
     {
@@ -298,10 +298,10 @@
       "gt_txt_relpath": "sim/sim-020_train.gt.txt",
       "expected_fields": {
         "licenseClass": "B I",
-        "licenseNumber": "3423-8610-000119",
+        "licenseNumber": "2723-8610-000119",
         "fullName": "SITI NASUTION",
         "dateOfBirth": "1986-10-15",
-        "expiryDate": "2028-03-18"
+        "expiryDate": "2028-03-22"
       }
     },
     {
@@ -313,10 +313,10 @@
       "gt_txt_relpath": "sim/sim-021_train.gt.txt",
       "expected_fields": {
         "licenseClass": "A",
-        "licenseNumber": "3440-8801-000120",
+        "licenseNumber": "2740-8801-000120",
         "fullName": "ANDI SANTOSO",
         "dateOfBirth": "1988-01-20",
-        "expiryDate": "2029-06-11"
+        "expiryDate": "2029-06-15"
       }
     },
     {
@@ -328,10 +328,10 @@
       "gt_txt_relpath": "sim/sim-022_train.gt.txt",
       "expected_fields": {
         "licenseClass": "C",
-        "licenseNumber": "3457-9004-000121",
+        "licenseNumber": "2757-9004-000121",
         "fullName": "AYU NUGROHO",
         "dateOfBirth": "1990-04-25",
-        "expiryDate": "2028-03-18"
+        "expiryDate": "2028-03-22"
       }
     },
     {
@@ -343,10 +343,10 @@
       "gt_txt_relpath": "sim/sim-023_train.gt.txt",
       "expected_fields": {
         "licenseClass": "C",
-        "licenseNumber": "3474-9207-000122",
+        "licenseNumber": "2774-9207-000122",
         "fullName": "BUDI SYAM",
         "dateOfBirth": "1992-07-03",
-        "expiryDate": "2028-03-18"
+        "expiryDate": "2028-03-22"
       }
     },
     {
@@ -358,10 +358,10 @@
       "gt_txt_relpath": "sim/sim-024_train.gt.txt",
       "expected_fields": {
         "licenseClass": "A",
-        "licenseNumber": "3491-9410-000123",
+        "licenseNumber": "2791-9410-000123",
         "fullName": "DEWI PRATAMA",
         "dateOfBirth": "1994-10-08",
-        "expiryDate": "2029-06-11"
+        "expiryDate": "2029-06-15"
       }
     },
     {
@@ -373,10 +373,10 @@
       "gt_txt_relpath": "sim/sim-025_train.gt.txt",
       "expected_fields": {
         "licenseClass": "B I",
-        "licenseNumber": "3508-9601-000124",
+        "licenseNumber": "2808-9601-000124",
         "fullName": "DEDI HIDAYAT",
         "dateOfBirth": "1996-01-13",
-        "expiryDate": "2029-06-11"
+        "expiryDate": "2029-06-15"
       }
     },
     {
@@ -388,10 +388,10 @@
       "gt_txt_relpath": "sim/sim-026_val.gt.txt",
       "expected_fields": {
         "licenseClass": "A",
-        "licenseNumber": "3525-9804-000125",
+        "licenseNumber": "2825-9804-000125",
         "fullName": "FITRI KUSUMAWATI",
         "dateOfBirth": "1998-04-18",
-        "expiryDate": "2027-01-05"
+        "expiryDate": "2027-01-09"
       }
     },
     {
@@ -403,10 +403,10 @@
       "gt_txt_relpath": "sim/sim-027_val.gt.txt",
       "expected_fields": {
         "licenseClass": "C",
-        "licenseNumber": "3542-0007-000126",
+        "licenseNumber": "2842-0007-000126",
         "fullName": "FAJAR MAHENDRA",
         "dateOfBirth": "2000-07-23",
-        "expiryDate": "2027-01-05"
+        "expiryDate": "2027-01-09"
       }
     },
     {
@@ -418,10 +418,10 @@
       "gt_txt_relpath": "sim/sim-028_val.gt.txt",
       "expected_fields": {
         "licenseClass": "C",
-        "licenseNumber": "3559-7510-000127",
+        "licenseNumber": "2859-7510-000127",
         "fullName": "INTAN WIJAYA",
         "dateOfBirth": "1975-10-01",
-        "expiryDate": "2028-03-18"
+        "expiryDate": "2028-03-22"
       }
     },
     {
@@ -433,10 +433,10 @@
       "gt_txt_relpath": "sim/sim-029_val.gt.txt",
       "expected_fields": {
         "licenseClass": "A",
-        "licenseNumber": "3576-7701-000128",
+        "licenseNumber": "2876-7701-000128",
         "fullName": "HENDRA RAHMAWATI",
         "dateOfBirth": "1977-01-06",
-        "expiryDate": "2027-01-21"
+        "expiryDate": "2027-01-25"
       }
     },
     {
@@ -448,10 +448,10 @@
       "gt_txt_relpath": "sim/sim-030_val.gt.txt",
       "expected_fields": {
         "licenseClass": "B I",
-        "licenseNumber": "3593-7904-000129",
+        "licenseNumber": "2893-7904-000129",
         "fullName": "LESTARI NASUTION",
         "dateOfBirth": "1979-04-11",
-        "expiryDate": "2030-12-13"
+        "expiryDate": "2030-12-17"
       }
     },
     {
@@ -463,10 +463,10 @@
       "gt_txt_relpath": "sim/sim-031_test.gt.txt",
       "expected_fields": {
         "licenseClass": "A",
-        "licenseNumber": "3610-8107-000130",
+        "licenseNumber": "2910-8107-000130",
         "fullName": "JOKO SANTOSO",
         "dateOfBirth": "1981-07-16",
-        "expiryDate": "2028-03-18"
+        "expiryDate": "2028-03-22"
       }
     },
     {
@@ -478,10 +478,10 @@
       "gt_txt_relpath": "sim/sim-032_test.gt.txt",
       "expected_fields": {
         "licenseClass": "C",
-        "licenseNumber": "3627-8310-000131",
+        "licenseNumber": "2927-8310-000131",
         "fullName": "MAYA NUGROHO",
         "dateOfBirth": "1983-10-21",
-        "expiryDate": "2029-06-11"
+        "expiryDate": "2029-06-15"
       }
     },
     {
@@ -493,10 +493,10 @@
       "gt_txt_relpath": "sim/sim-033_test.gt.txt",
       "expected_fields": {
         "licenseClass": "C",
-        "licenseNumber": "3644-8501-000132",
+        "licenseNumber": "2944-8501-000132",
         "fullName": "RIZKY SYAM",
         "dateOfBirth": "1985-01-26",
-        "expiryDate": "2027-04-23"
+        "expiryDate": "2027-04-27"
       }
     },
     {
@@ -508,10 +508,10 @@
       "gt_txt_relpath": "sim/sim-034_test.gt.txt",
       "expected_fields": {
         "licenseClass": "A",
-        "licenseNumber": "3661-8704-000133",
+        "licenseNumber": "2961-8704-000133",
         "fullName": "NINA PRATAMA",
         "dateOfBirth": "1987-04-04",
-        "expiryDate": "2029-06-11"
+        "expiryDate": "2029-06-15"
       }
     },
     {
@@ -523,10 +523,10 @@
       "gt_txt_relpath": "sim/sim-035_test.gt.txt",
       "expected_fields": {
         "licenseClass": "B I",
-        "licenseNumber": "3678-8907-000134",
+        "licenseNumber": "2978-8907-000134",
         "fullName": "TARIQ HIDAYAT",
         "dateOfBirth": "1989-07-09",
-        "expiryDate": "2028-03-18"
+        "expiryDate": "2028-03-22"
       }
     },
     {
@@ -538,10 +538,10 @@
       "gt_txt_relpath": "sim/sim-036_test.gt.txt",
       "expected_fields": {
         "licenseClass": "A",
-        "licenseNumber": "3695-9110-000135",
+        "licenseNumber": "2995-9110-000135",
         "fullName": "PUTRI KUSUMAWATI",
         "dateOfBirth": "1991-10-14",
-        "expiryDate": "2027-04-23"
+        "expiryDate": "2027-04-27"
       }
     },
     {
@@ -553,10 +553,10 @@
       "gt_txt_relpath": "sim/sim-037_test.gt.txt",
       "expected_fields": {
         "licenseClass": "C",
-        "licenseNumber": "3712-9301-000136",
+        "licenseNumber": "3012-9301-000136",
         "fullName": "WAHYU MAHENDRA",
         "dateOfBirth": "1993-01-19",
-        "expiryDate": "2027-01-21"
+        "expiryDate": "2027-01-25"
       }
     },
     {
@@ -568,10 +568,10 @@
       "gt_txt_relpath": "sim/sim-038_test.gt.txt",
       "expected_fields": {
         "licenseClass": "C",
-        "licenseNumber": "3729-9504-000137",
+        "licenseNumber": "3029-9504-000137",
         "fullName": "RINA WIJAYA",
         "dateOfBirth": "1995-04-24",
-        "expiryDate": "2029-06-11"
+        "expiryDate": "2029-06-15"
       }
     },
     {
@@ -583,10 +583,10 @@
       "gt_txt_relpath": "sim/sim-039_test.gt.txt",
       "expected_fields": {
         "licenseClass": "A",
-        "licenseNumber": "3746-9707-000138",
+        "licenseNumber": "3046-9707-000138",
         "fullName": "ZULFIKAR RAHMAWATI",
         "dateOfBirth": "1997-07-02",
-        "expiryDate": "2027-01-21"
+        "expiryDate": "2027-01-25"
       }
     },
     {
@@ -598,10 +598,10 @@
       "gt_txt_relpath": "sim/sim-040_test.gt.txt",
       "expected_fields": {
         "licenseClass": "B I",
-        "licenseNumber": "3763-9910-000139",
+        "licenseNumber": "3063-9910-000139",
         "fullName": "SITI NASUTION",
         "dateOfBirth": "1999-10-07",
-        "expiryDate": "2028-03-18"
+        "expiryDate": "2028-03-22"
       }
     },
     {
@@ -613,10 +613,10 @@
       "gt_txt_relpath": "sim/sim-041_test.gt.txt",
       "expected_fields": {
         "licenseClass": "A",
-        "licenseNumber": "3780-0101-000140",
+        "licenseNumber": "3080-0101-000140",
         "fullName": "ANDI SANTOSO",
         "dateOfBirth": "2001-01-12",
-        "expiryDate": "2028-03-18"
+        "expiryDate": "2028-03-22"
       }
     },
     {
@@ -628,10 +628,10 @@
       "gt_txt_relpath": "sim/sim-042_test.gt.txt",
       "expected_fields": {
         "licenseClass": "C",
-        "licenseNumber": "3797-7604-000141",
+        "licenseNumber": "3097-7604-000141",
         "fullName": "AYU NUGROHO",
         "dateOfBirth": "1976-04-17",
-        "expiryDate": "2030-12-13"
+        "expiryDate": "2030-12-17"
       }
     },
     {
@@ -643,10 +643,10 @@
       "gt_txt_relpath": "sim/sim-043_test.gt.txt",
       "expected_fields": {
         "licenseClass": "C",
-        "licenseNumber": "3814-7807-000142",
+        "licenseNumber": "3114-7807-000142",
         "fullName": "BUDI SYAM",
         "dateOfBirth": "1978-07-22",
-        "expiryDate": "2027-04-23"
+        "expiryDate": "2027-04-27"
       }
     },
     {
@@ -658,10 +658,10 @@
       "gt_txt_relpath": "sim/sim-044_test.gt.txt",
       "expected_fields": {
         "licenseClass": "A",
-        "licenseNumber": "3831-8010-000143",
+        "licenseNumber": "3131-8010-000143",
         "fullName": "DEWI PRATAMA",
         "dateOfBirth": "1980-10-27",
-        "expiryDate": "2028-03-18"
+        "expiryDate": "2028-03-22"
       }
     },
     {
@@ -673,10 +673,10 @@
       "gt_txt_relpath": "sim/sim-045_test.gt.txt",
       "expected_fields": {
         "licenseClass": "B I",
-        "licenseNumber": "3848-8201-000144",
+        "licenseNumber": "3148-8201-000144",
         "fullName": "DEDI HIDAYAT",
         "dateOfBirth": "1982-01-05",
-        "expiryDate": "2028-03-18"
+        "expiryDate": "2028-03-22"
       }
     },
     {
@@ -688,10 +688,10 @@
       "gt_txt_relpath": "sim/sim-046_test.gt.txt",
       "expected_fields": {
         "licenseClass": "A",
-        "licenseNumber": "3865-8404-000145",
+        "licenseNumber": "3165-8404-000145",
         "fullName": "FITRI KUSUMAWATI",
         "dateOfBirth": "1984-04-10",
-        "expiryDate": "2030-12-13"
+        "expiryDate": "2030-12-17"
       }
     },
     {
@@ -703,10 +703,10 @@
       "gt_txt_relpath": "sim/sim-047_test.gt.txt",
       "expected_fields": {
         "licenseClass": "C",
-        "licenseNumber": "3882-8607-000146",
+        "licenseNumber": "3182-8607-000146",
         "fullName": "FAJAR MAHENDRA",
         "dateOfBirth": "1986-07-15",
-        "expiryDate": "2030-12-13"
+        "expiryDate": "2030-12-17"
       }
     },
     {
@@ -718,10 +718,10 @@
       "gt_txt_relpath": "sim/sim-048_test.gt.txt",
       "expected_fields": {
         "licenseClass": "C",
-        "licenseNumber": "3899-8810-000147",
+        "licenseNumber": "3199-8810-000147",
         "fullName": "INTAN WIJAYA",
         "dateOfBirth": "1988-10-20",
-        "expiryDate": "2027-04-23"
+        "expiryDate": "2027-04-27"
       }
     },
     {
@@ -733,10 +733,10 @@
       "gt_txt_relpath": "sim/sim-049_test.gt.txt",
       "expected_fields": {
         "licenseClass": "A",
-        "licenseNumber": "3916-9001-000148",
+        "licenseNumber": "3216-9001-000148",
         "fullName": "HENDRA RAHMAWATI",
         "dateOfBirth": "1990-01-25",
-        "expiryDate": "2030-12-13"
+        "expiryDate": "2030-12-17"
       }
     },
     {
@@ -748,10 +748,10 @@
       "gt_txt_relpath": "sim/sim-050_test.gt.txt",
       "expected_fields": {
         "licenseClass": "B I",
-        "licenseNumber": "3933-9204-000149",
+        "licenseNumber": "3233-9204-000149",
         "fullName": "LESTARI NASUTION",
         "dateOfBirth": "1992-04-03",
-        "expiryDate": "2028-03-18"
+        "expiryDate": "2028-03-22"
       }
     },
     {
@@ -762,11 +762,12 @@
       "image_relpath": "stnk/stnk-001_train.png",
       "gt_txt_relpath": "stnk/stnk-001_train.gt.txt",
       "expected_fields": {
-        "plateNumber": "DT 1100 XA",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "DN 1100 XA",
         "ownerName": "ANDI SANTOSO",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-03-24",
-        "expiryDate": "2030-03-24"
+        "annualDueDate": "2027-03-28",
+        "expiryDate": "2030-03-28"
       }
     },
     {
@@ -777,11 +778,12 @@
       "image_relpath": "stnk/stnk-002_train.png",
       "gt_txt_relpath": "stnk/stnk-002_train.gt.txt",
       "expected_fields": {
-        "plateNumber": "D 1137 YB",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "DT 1137 YB",
         "ownerName": "AYU NUGROHO",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-01-03",
-        "expiryDate": "2030-01-03"
+        "annualDueDate": "2027-01-07",
+        "expiryDate": "2030-01-07"
       }
     },
     {
@@ -792,11 +794,12 @@
       "image_relpath": "stnk/stnk-003_train.png",
       "gt_txt_relpath": "stnk/stnk-003_train.gt.txt",
       "expected_fields": {
-        "plateNumber": "B 1174 ZA",
+        "docVariant": "SKPD_SHEET",
+        "plateNumber": "D 1174 ZA",
         "ownerName": "BUDI SYAM",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-11-09",
-        "expiryDate": "2030-11-09"
+        "annualDueDate": "2027-11-13",
+        "expiryDate": null
       }
     },
     {
@@ -807,11 +810,12 @@
       "image_relpath": "stnk/stnk-004_train.png",
       "gt_txt_relpath": "stnk/stnk-004_train.gt.txt",
       "expected_fields": {
-        "plateNumber": "L 1211 XB",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "B 1211 XB",
         "ownerName": "DEWI PRATAMA",
         "hasSkpdLine": false,
         "annualDueDate": null,
-        "expiryDate": "2030-11-09"
+        "expiryDate": "2030-11-13"
       }
     },
     {
@@ -822,11 +826,12 @@
       "image_relpath": "stnk/stnk-005_train.png",
       "gt_txt_relpath": "stnk/stnk-005_train.gt.txt",
       "expected_fields": {
-        "plateNumber": "AB 1248 YA",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "L 1248 YA",
         "ownerName": "DEDI HIDAYAT",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-07-22",
-        "expiryDate": "2030-07-22"
+        "annualDueDate": "2027-07-26",
+        "expiryDate": "2030-07-26"
       }
     },
     {
@@ -837,11 +842,12 @@
       "image_relpath": "stnk/stnk-006_train.png",
       "gt_txt_relpath": "stnk/stnk-006_train.gt.txt",
       "expected_fields": {
-        "plateNumber": "H 1285 ZB",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "AB 1285 ZB",
         "ownerName": "FITRI KUSUMAWATI",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-01-18",
-        "expiryDate": "2030-01-18"
+        "annualDueDate": "2027-01-22",
+        "expiryDate": "2030-01-22"
       }
     },
     {
@@ -852,11 +858,12 @@
       "image_relpath": "stnk/stnk-007_train.png",
       "gt_txt_relpath": "stnk/stnk-007_train.gt.txt",
       "expected_fields": {
-        "plateNumber": "DD 1322 XA",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "AA 1322 XA",
         "ownerName": "FAJAR MAHENDRA",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-01-03",
-        "expiryDate": "2030-01-03"
+        "annualDueDate": "2027-01-07",
+        "expiryDate": "2030-01-07"
       }
     },
     {
@@ -867,11 +874,12 @@
       "image_relpath": "stnk/stnk-008_train.png",
       "gt_txt_relpath": "stnk/stnk-008_train.gt.txt",
       "expected_fields": {
-        "plateNumber": "DK 1359 YB",
+        "docVariant": "SKPD_SHEET",
+        "plateNumber": "DD 1359 YB",
         "ownerName": "INTAN WIJAYA",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-01-03",
-        "expiryDate": "2030-01-03"
+        "annualDueDate": "2027-01-07",
+        "expiryDate": null
       }
     },
     {
@@ -882,11 +890,12 @@
       "image_relpath": "stnk/stnk-009_train.png",
       "gt_txt_relpath": "stnk/stnk-009_train.gt.txt",
       "expected_fields": {
-        "plateNumber": "BK 1396 ZA",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "DK 1396 ZA",
         "ownerName": "HENDRA RAHMAWATI",
         "hasSkpdLine": false,
         "annualDueDate": null,
-        "expiryDate": "2030-07-22"
+        "expiryDate": "2030-07-26"
       }
     },
     {
@@ -897,11 +906,12 @@
       "image_relpath": "stnk/stnk-010_train.png",
       "gt_txt_relpath": "stnk/stnk-010_train.gt.txt",
       "expected_fields": {
-        "plateNumber": "A 1433 XB",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "DN 1433 XB",
         "ownerName": "LESTARI NASUTION",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-01-18",
-        "expiryDate": "2030-01-18"
+        "annualDueDate": "2027-01-22",
+        "expiryDate": "2030-01-22"
       }
     },
     {
@@ -912,11 +922,12 @@
       "image_relpath": "stnk/stnk-011_train.png",
       "gt_txt_relpath": "stnk/stnk-011_train.gt.txt",
       "expected_fields": {
-        "plateNumber": "DT 1470 YA",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "DN 1470 YA",
         "ownerName": "JOKO SANTOSO",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-03-24",
-        "expiryDate": "2030-03-24"
+        "annualDueDate": "2027-03-28",
+        "expiryDate": "2030-03-28"
       }
     },
     {
@@ -927,11 +938,12 @@
       "image_relpath": "stnk/stnk-012_train.png",
       "gt_txt_relpath": "stnk/stnk-012_train.gt.txt",
       "expected_fields": {
-        "plateNumber": "D 1507 ZB",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "DT 1507 ZB",
         "ownerName": "MAYA NUGROHO",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-11-09",
-        "expiryDate": "2030-11-09"
+        "annualDueDate": "2027-11-13",
+        "expiryDate": "2030-11-13"
       }
     },
     {
@@ -942,11 +954,12 @@
       "image_relpath": "stnk/stnk-013_train.png",
       "gt_txt_relpath": "stnk/stnk-013_train.gt.txt",
       "expected_fields": {
-        "plateNumber": "B 1544 XA",
+        "docVariant": "SKPD_SHEET",
+        "plateNumber": "D 1544 XA",
         "ownerName": "RIZKY SYAM",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-03-24",
-        "expiryDate": "2030-03-24"
+        "annualDueDate": "2027-03-28",
+        "expiryDate": null
       }
     },
     {
@@ -957,11 +970,12 @@
       "image_relpath": "stnk/stnk-014_train.png",
       "gt_txt_relpath": "stnk/stnk-014_train.gt.txt",
       "expected_fields": {
-        "plateNumber": "L 1581 YB",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "B 1581 YB",
         "ownerName": "NINA PRATAMA",
         "hasSkpdLine": false,
         "annualDueDate": null,
-        "expiryDate": "2030-11-09"
+        "expiryDate": "2030-11-13"
       }
     },
     {
@@ -972,11 +986,12 @@
       "image_relpath": "stnk/stnk-015_train.png",
       "gt_txt_relpath": "stnk/stnk-015_train.gt.txt",
       "expected_fields": {
-        "plateNumber": "AB 1618 ZA",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "L 1618 ZA",
         "ownerName": "TARIQ HIDAYAT",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-07-22",
-        "expiryDate": "2030-07-22"
+        "annualDueDate": "2027-07-26",
+        "expiryDate": "2030-07-26"
       }
     },
     {
@@ -987,11 +1002,12 @@
       "image_relpath": "stnk/stnk-016_train.png",
       "gt_txt_relpath": "stnk/stnk-016_train.gt.txt",
       "expected_fields": {
-        "plateNumber": "H 1655 XB",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "AB 1655 XB",
         "ownerName": "PUTRI KUSUMAWATI",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-11-09",
-        "expiryDate": "2030-11-09"
+        "annualDueDate": "2027-11-13",
+        "expiryDate": "2030-11-13"
       }
     },
     {
@@ -1002,11 +1018,12 @@
       "image_relpath": "stnk/stnk-017_train.png",
       "gt_txt_relpath": "stnk/stnk-017_train.gt.txt",
       "expected_fields": {
-        "plateNumber": "DD 1692 YA",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "AA 1692 YA",
         "ownerName": "WAHYU MAHENDRA",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-03-24",
-        "expiryDate": "2030-03-24"
+        "annualDueDate": "2027-03-28",
+        "expiryDate": "2030-03-28"
       }
     },
     {
@@ -1017,11 +1034,12 @@
       "image_relpath": "stnk/stnk-018_train.png",
       "gt_txt_relpath": "stnk/stnk-018_train.gt.txt",
       "expected_fields": {
-        "plateNumber": "DK 1729 ZB",
+        "docVariant": "SKPD_SHEET",
+        "plateNumber": "DD 1729 ZB",
         "ownerName": "RINA WIJAYA",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-07-22",
-        "expiryDate": "2030-07-22"
+        "annualDueDate": "2027-07-26",
+        "expiryDate": null
       }
     },
     {
@@ -1032,11 +1050,12 @@
       "image_relpath": "stnk/stnk-019_train.png",
       "gt_txt_relpath": "stnk/stnk-019_train.gt.txt",
       "expected_fields": {
-        "plateNumber": "BK 1766 XA",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "DK 1766 XA",
         "ownerName": "ZULFIKAR RAHMAWATI",
         "hasSkpdLine": false,
         "annualDueDate": null,
-        "expiryDate": "2030-11-09"
+        "expiryDate": "2030-11-13"
       }
     },
     {
@@ -1047,11 +1066,12 @@
       "image_relpath": "stnk/stnk-020_train.png",
       "gt_txt_relpath": "stnk/stnk-020_train.gt.txt",
       "expected_fields": {
-        "plateNumber": "A 1803 YB",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "DN 1803 YB",
         "ownerName": "SITI NASUTION",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-01-03",
-        "expiryDate": "2030-01-03"
+        "annualDueDate": "2027-01-07",
+        "expiryDate": "2030-01-07"
       }
     },
     {
@@ -1062,11 +1082,12 @@
       "image_relpath": "stnk/stnk-021_train.png",
       "gt_txt_relpath": "stnk/stnk-021_train.gt.txt",
       "expected_fields": {
-        "plateNumber": "DT 1840 ZA",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "DN 1840 ZA",
         "ownerName": "ANDI SANTOSO",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-11-09",
-        "expiryDate": "2030-11-09"
+        "annualDueDate": "2027-11-13",
+        "expiryDate": "2030-11-13"
       }
     },
     {
@@ -1077,11 +1098,12 @@
       "image_relpath": "stnk/stnk-022_train.png",
       "gt_txt_relpath": "stnk/stnk-022_train.gt.txt",
       "expected_fields": {
-        "plateNumber": "D 1877 XB",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "DT 1877 XB",
         "ownerName": "AYU NUGROHO",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-11-09",
-        "expiryDate": "2030-11-09"
+        "annualDueDate": "2027-11-13",
+        "expiryDate": "2030-11-13"
       }
     },
     {
@@ -1092,11 +1114,12 @@
       "image_relpath": "stnk/stnk-023_train.png",
       "gt_txt_relpath": "stnk/stnk-023_train.gt.txt",
       "expected_fields": {
-        "plateNumber": "B 1914 YA",
+        "docVariant": "SKPD_SHEET",
+        "plateNumber": "D 1914 YA",
         "ownerName": "BUDI SYAM",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-11-09",
-        "expiryDate": "2030-11-09"
+        "annualDueDate": "2027-11-13",
+        "expiryDate": null
       }
     },
     {
@@ -1107,11 +1130,12 @@
       "image_relpath": "stnk/stnk-024_train.png",
       "gt_txt_relpath": "stnk/stnk-024_train.gt.txt",
       "expected_fields": {
-        "plateNumber": "L 1951 ZB",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "B 1951 ZB",
         "ownerName": "DEWI PRATAMA",
         "hasSkpdLine": false,
         "annualDueDate": null,
-        "expiryDate": "2030-11-09"
+        "expiryDate": "2030-11-13"
       }
     },
     {
@@ -1122,11 +1146,12 @@
       "image_relpath": "stnk/stnk-025_train.png",
       "gt_txt_relpath": "stnk/stnk-025_train.gt.txt",
       "expected_fields": {
-        "plateNumber": "AB 1988 XA",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "L 1988 XA",
         "ownerName": "DEDI HIDAYAT",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-01-18",
-        "expiryDate": "2030-01-18"
+        "annualDueDate": "2027-01-22",
+        "expiryDate": "2030-01-22"
       }
     },
     {
@@ -1137,11 +1162,12 @@
       "image_relpath": "stnk/stnk-026_val.png",
       "gt_txt_relpath": "stnk/stnk-026_val.gt.txt",
       "expected_fields": {
-        "plateNumber": "H 2025 YB",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "AB 2025 YB",
         "ownerName": "FITRI KUSUMAWATI",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-11-09",
-        "expiryDate": "2030-11-09"
+        "annualDueDate": "2027-11-13",
+        "expiryDate": "2030-11-13"
       }
     },
     {
@@ -1152,11 +1178,12 @@
       "image_relpath": "stnk/stnk-027_val.png",
       "gt_txt_relpath": "stnk/stnk-027_val.gt.txt",
       "expected_fields": {
-        "plateNumber": "DD 2062 ZA",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "AA 2062 ZA",
         "ownerName": "FAJAR MAHENDRA",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-11-09",
-        "expiryDate": "2030-11-09"
+        "annualDueDate": "2027-11-13",
+        "expiryDate": "2030-11-13"
       }
     },
     {
@@ -1167,11 +1194,12 @@
       "image_relpath": "stnk/stnk-028_val.png",
       "gt_txt_relpath": "stnk/stnk-028_val.gt.txt",
       "expected_fields": {
-        "plateNumber": "DK 2099 XB",
+        "docVariant": "SKPD_SHEET",
+        "plateNumber": "DD 2099 XB",
         "ownerName": "INTAN WIJAYA",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-01-18",
-        "expiryDate": "2030-01-18"
+        "annualDueDate": "2027-01-22",
+        "expiryDate": null
       }
     },
     {
@@ -1182,11 +1210,12 @@
       "image_relpath": "stnk/stnk-029_val.png",
       "gt_txt_relpath": "stnk/stnk-029_val.gt.txt",
       "expected_fields": {
-        "plateNumber": "BK 2136 YA",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "DK 2136 YA",
         "ownerName": "HENDRA RAHMAWATI",
         "hasSkpdLine": false,
         "annualDueDate": null,
-        "expiryDate": "2030-01-03"
+        "expiryDate": "2030-01-07"
       }
     },
     {
@@ -1197,11 +1226,12 @@
       "image_relpath": "stnk/stnk-030_val.png",
       "gt_txt_relpath": "stnk/stnk-030_val.gt.txt",
       "expected_fields": {
-        "plateNumber": "A 2173 ZB",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "DN 2173 ZB",
         "ownerName": "LESTARI NASUTION",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-07-22",
-        "expiryDate": "2030-07-22"
+        "annualDueDate": "2027-07-26",
+        "expiryDate": "2030-07-26"
       }
     },
     {
@@ -1212,11 +1242,12 @@
       "image_relpath": "stnk/stnk-031_test.png",
       "gt_txt_relpath": "stnk/stnk-031_test.gt.txt",
       "expected_fields": {
-        "plateNumber": "DT 2210 XA",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "DN 2210 XA",
         "ownerName": "JOKO SANTOSO",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-11-09",
-        "expiryDate": "2030-11-09"
+        "annualDueDate": "2027-11-13",
+        "expiryDate": "2030-11-13"
       }
     },
     {
@@ -1227,11 +1258,12 @@
       "image_relpath": "stnk/stnk-032_test.png",
       "gt_txt_relpath": "stnk/stnk-032_test.gt.txt",
       "expected_fields": {
-        "plateNumber": "D 2247 YB",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "DT 2247 YB",
         "ownerName": "MAYA NUGROHO",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-07-22",
-        "expiryDate": "2030-07-22"
+        "annualDueDate": "2027-07-26",
+        "expiryDate": "2030-07-26"
       }
     },
     {
@@ -1242,11 +1274,12 @@
       "image_relpath": "stnk/stnk-033_test.png",
       "gt_txt_relpath": "stnk/stnk-033_test.gt.txt",
       "expected_fields": {
-        "plateNumber": "B 2284 ZA",
+        "docVariant": "SKPD_SHEET",
+        "plateNumber": "D 2284 ZA",
         "ownerName": "RIZKY SYAM",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-11-09",
-        "expiryDate": "2030-11-09"
+        "annualDueDate": "2027-11-13",
+        "expiryDate": null
       }
     },
     {
@@ -1257,11 +1290,12 @@
       "image_relpath": "stnk/stnk-034_test.png",
       "gt_txt_relpath": "stnk/stnk-034_test.gt.txt",
       "expected_fields": {
-        "plateNumber": "L 2321 XB",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "B 2321 XB",
         "ownerName": "NINA PRATAMA",
         "hasSkpdLine": false,
         "annualDueDate": null,
-        "expiryDate": "2030-07-22"
+        "expiryDate": "2030-07-26"
       }
     },
     {
@@ -1272,11 +1306,12 @@
       "image_relpath": "stnk/stnk-035_test.png",
       "gt_txt_relpath": "stnk/stnk-035_test.gt.txt",
       "expected_fields": {
-        "plateNumber": "AB 2358 YA",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "L 2358 YA",
         "ownerName": "TARIQ HIDAYAT",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-01-18",
-        "expiryDate": "2030-01-18"
+        "annualDueDate": "2027-01-22",
+        "expiryDate": "2030-01-22"
       }
     },
     {
@@ -1287,11 +1322,12 @@
       "image_relpath": "stnk/stnk-036_test.png",
       "gt_txt_relpath": "stnk/stnk-036_test.gt.txt",
       "expected_fields": {
-        "plateNumber": "H 2395 ZB",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "AB 2395 ZB",
         "ownerName": "PUTRI KUSUMAWATI",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-01-03",
-        "expiryDate": "2030-01-03"
+        "annualDueDate": "2027-01-07",
+        "expiryDate": "2030-01-07"
       }
     },
     {
@@ -1302,11 +1338,12 @@
       "image_relpath": "stnk/stnk-037_test.png",
       "gt_txt_relpath": "stnk/stnk-037_test.gt.txt",
       "expected_fields": {
-        "plateNumber": "DD 2432 XA",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "AA 2432 XA",
         "ownerName": "WAHYU MAHENDRA",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-11-09",
-        "expiryDate": "2030-11-09"
+        "annualDueDate": "2027-11-13",
+        "expiryDate": "2030-11-13"
       }
     },
     {
@@ -1317,11 +1354,12 @@
       "image_relpath": "stnk/stnk-038_test.png",
       "gt_txt_relpath": "stnk/stnk-038_test.gt.txt",
       "expected_fields": {
-        "plateNumber": "DK 2469 YB",
+        "docVariant": "SKPD_SHEET",
+        "plateNumber": "DD 2469 YB",
         "ownerName": "RINA WIJAYA",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-07-22",
-        "expiryDate": "2030-07-22"
+        "annualDueDate": "2027-07-26",
+        "expiryDate": null
       }
     },
     {
@@ -1332,11 +1370,12 @@
       "image_relpath": "stnk/stnk-039_test.png",
       "gt_txt_relpath": "stnk/stnk-039_test.gt.txt",
       "expected_fields": {
-        "plateNumber": "BK 2506 ZA",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "DK 2506 ZA",
         "ownerName": "ZULFIKAR RAHMAWATI",
         "hasSkpdLine": false,
         "annualDueDate": null,
-        "expiryDate": "2030-03-24"
+        "expiryDate": "2030-03-28"
       }
     },
     {
@@ -1347,11 +1386,12 @@
       "image_relpath": "stnk/stnk-040_test.png",
       "gt_txt_relpath": "stnk/stnk-040_test.gt.txt",
       "expected_fields": {
-        "plateNumber": "A 2543 XB",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "DN 2543 XB",
         "ownerName": "SITI NASUTION",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-07-22",
-        "expiryDate": "2030-07-22"
+        "annualDueDate": "2027-07-26",
+        "expiryDate": "2030-07-26"
       }
     },
     {
@@ -1362,11 +1402,12 @@
       "image_relpath": "stnk/stnk-041_test.png",
       "gt_txt_relpath": "stnk/stnk-041_test.gt.txt",
       "expected_fields": {
-        "plateNumber": "DT 2580 YA",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "DN 2580 YA",
         "ownerName": "ANDI SANTOSO",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-07-22",
-        "expiryDate": "2030-07-22"
+        "annualDueDate": "2027-07-26",
+        "expiryDate": "2030-07-26"
       }
     },
     {
@@ -1377,11 +1418,12 @@
       "image_relpath": "stnk/stnk-042_test.png",
       "gt_txt_relpath": "stnk/stnk-042_test.gt.txt",
       "expected_fields": {
-        "plateNumber": "D 2617 ZB",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "DT 2617 ZB",
         "ownerName": "AYU NUGROHO",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-01-03",
-        "expiryDate": "2030-01-03"
+        "annualDueDate": "2027-01-07",
+        "expiryDate": "2030-01-07"
       }
     },
     {
@@ -1392,11 +1434,12 @@
       "image_relpath": "stnk/stnk-043_test.png",
       "gt_txt_relpath": "stnk/stnk-043_test.gt.txt",
       "expected_fields": {
-        "plateNumber": "B 2654 XA",
+        "docVariant": "SKPD_SHEET",
+        "plateNumber": "D 2654 XA",
         "ownerName": "BUDI SYAM",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-07-22",
-        "expiryDate": "2030-07-22"
+        "annualDueDate": "2027-07-26",
+        "expiryDate": null
       }
     },
     {
@@ -1407,11 +1450,12 @@
       "image_relpath": "stnk/stnk-044_test.png",
       "gt_txt_relpath": "stnk/stnk-044_test.gt.txt",
       "expected_fields": {
-        "plateNumber": "L 2691 YB",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "B 2691 YB",
         "ownerName": "DEWI PRATAMA",
         "hasSkpdLine": false,
         "annualDueDate": null,
-        "expiryDate": "2030-11-09"
+        "expiryDate": "2030-11-13"
       }
     },
     {
@@ -1422,11 +1466,12 @@
       "image_relpath": "stnk/stnk-045_test.png",
       "gt_txt_relpath": "stnk/stnk-045_test.gt.txt",
       "expected_fields": {
-        "plateNumber": "AB 2728 ZA",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "L 2728 ZA",
         "ownerName": "DEDI HIDAYAT",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-01-18",
-        "expiryDate": "2030-01-18"
+        "annualDueDate": "2027-01-22",
+        "expiryDate": "2030-01-22"
       }
     },
     {
@@ -1437,11 +1482,12 @@
       "image_relpath": "stnk/stnk-046_test.png",
       "gt_txt_relpath": "stnk/stnk-046_test.gt.txt",
       "expected_fields": {
-        "plateNumber": "H 2765 XB",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "AB 2765 XB",
         "ownerName": "FITRI KUSUMAWATI",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-07-22",
-        "expiryDate": "2030-07-22"
+        "annualDueDate": "2027-07-26",
+        "expiryDate": "2030-07-26"
       }
     },
     {
@@ -1452,11 +1498,12 @@
       "image_relpath": "stnk/stnk-047_test.png",
       "gt_txt_relpath": "stnk/stnk-047_test.gt.txt",
       "expected_fields": {
-        "plateNumber": "DD 2802 YA",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "AA 2802 YA",
         "ownerName": "FAJAR MAHENDRA",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-03-24",
-        "expiryDate": "2030-03-24"
+        "annualDueDate": "2027-03-28",
+        "expiryDate": "2030-03-28"
       }
     },
     {
@@ -1467,11 +1514,12 @@
       "image_relpath": "stnk/stnk-048_test.png",
       "gt_txt_relpath": "stnk/stnk-048_test.gt.txt",
       "expected_fields": {
-        "plateNumber": "DK 2839 ZB",
+        "docVariant": "SKPD_SHEET",
+        "plateNumber": "DD 2839 ZB",
         "ownerName": "INTAN WIJAYA",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-01-03",
-        "expiryDate": "2030-01-03"
+        "annualDueDate": "2027-01-07",
+        "expiryDate": null
       }
     },
     {
@@ -1482,11 +1530,12 @@
       "image_relpath": "stnk/stnk-049_test.png",
       "gt_txt_relpath": "stnk/stnk-049_test.gt.txt",
       "expected_fields": {
-        "plateNumber": "BK 2876 XA",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "DK 2876 XA",
         "ownerName": "HENDRA RAHMAWATI",
         "hasSkpdLine": false,
         "annualDueDate": null,
-        "expiryDate": "2030-07-22"
+        "expiryDate": "2030-07-26"
       }
     },
     {
@@ -1497,11 +1546,12 @@
       "image_relpath": "stnk/stnk-050_test.png",
       "gt_txt_relpath": "stnk/stnk-050_test.gt.txt",
       "expected_fields": {
-        "plateNumber": "A 2913 YB",
+        "docVariant": "STNK_SHEET",
+        "plateNumber": "DN 2913 YB",
         "ownerName": "LESTARI NASUTION",
         "hasSkpdLine": true,
-        "annualDueDate": "2027-01-03",
-        "expiryDate": "2030-01-03"
+        "annualDueDate": "2027-01-07",
+        "expiryDate": "2030-01-07"
       }
     },
     {
@@ -1512,13 +1562,13 @@
       "image_relpath": "pbb/pbb-001_train.png",
       "gt_txt_relpath": "pbb/pbb-001_train.gt.txt",
       "expected_fields": {
-        "nop": "74.71.010.001.001-0100.0",
+        "nop": "72.71.010.001.001-0100.0",
         "taxYear": "2026",
         "taxpayerName": "ANDI SANTOSO",
-        "objectAddress": "JL. LAUTE NO. 92 KENDARI",
+        "objectAddress": "JL. LAUTE II NO. 92",
         "taxAmount": "Rp 165.000",
         "issueDate": "2026-01-02",
-        "expiryDate": "2027-09-30"
+        "expiryDate": "2027-10-04"
       }
     },
     {
@@ -1529,13 +1579,13 @@
       "image_relpath": "pbb/pbb-002_train.png",
       "gt_txt_relpath": "pbb/pbb-002_train.gt.txt",
       "expected_fields": {
-        "nop": "32.73.011.003.004-0107.1",
+        "nop": "74.71.011.003.004-0107.1",
         "taxYear": "2027",
         "taxpayerName": "AYU NUGROHO",
-        "objectAddress": "JL. SUKASARI NO. 12 BANDUNG",
+        "objectAddress": "BTN PALUPI BLOK A NO. 04",
         "taxAmount": "Rp 200.000",
         "issueDate": "2027-01-03",
-        "expiryDate": "2027-02-07"
+        "expiryDate": "2027-02-11"
       }
     },
     {
@@ -1546,13 +1596,13 @@
       "image_relpath": "pbb/pbb-003_train.png",
       "gt_txt_relpath": "pbb/pbb-003_train.gt.txt",
       "expected_fields": {
-        "nop": "31.74.012.005.007-0114.2",
+        "nop": "32.73.012.005.007-0114.2",
         "taxYear": "2026",
         "taxpayerName": "BUDI SYAM",
-        "objectAddress": "JL. KEMANG TIMUR NO. 8 JAKARTA",
+        "objectAddress": "JL. MADAKO NO. 12B",
         "taxAmount": "Rp 235.000",
         "issueDate": "2026-01-04",
-        "expiryDate": "2027-09-30"
+        "expiryDate": "2027-10-04"
       }
     },
     {
@@ -1563,13 +1613,13 @@
       "image_relpath": "pbb/pbb-004_train.png",
       "gt_txt_relpath": "pbb/pbb-004_train.gt.txt",
       "expected_fields": {
-        "nop": "35.78.013.007.010-0121.0",
+        "nop": "31.71.013.007.010-0121.0",
         "taxYear": "2027",
         "taxpayerName": "DEWI PRATAMA",
-        "objectAddress": "JL. MERDEKA NO. 10 SURABAYA",
+        "objectAddress": "JL. MERDEKA NO. 10",
         "taxAmount": "Rp 270.000",
         "issueDate": "2027-01-05",
-        "expiryDate": "2027-09-30"
+        "expiryDate": "2027-10-04"
       }
     },
     {
@@ -1580,13 +1630,13 @@
       "image_relpath": "pbb/pbb-005_train.png",
       "gt_txt_relpath": "pbb/pbb-005_train.gt.txt",
       "expected_fields": {
-        "nop": "34.04.014.009.013-0128.1",
+        "nop": "35.78.014.009.013-0128.1",
         "taxYear": "2026",
         "taxpayerName": "DEDI HIDAYAT",
-        "objectAddress": "JL. DIPONEGORO NO. 24 SLEMAN",
+        "objectAddress": "JL. DIPONEGORO NO. 24",
         "taxAmount": "Rp 305.000",
         "issueDate": "2026-01-06",
-        "expiryDate": "2027-09-30"
+        "expiryDate": "2027-10-04"
       }
     },
     {
@@ -1597,13 +1647,13 @@
       "image_relpath": "pbb/pbb-006_train.png",
       "gt_txt_relpath": "pbb/pbb-006_train.gt.txt",
       "expected_fields": {
-        "nop": "33.74.015.011.016-0135.2",
+        "nop": "34.04.015.011.016-0135.2",
         "taxYear": "2027",
         "taxpayerName": "FITRI KUSUMAWATI",
-        "objectAddress": "JL. GATOT SUBROTO NO. 21 SEMARANG",
+        "objectAddress": "JL. GATOT SUBROTO NO. 21",
         "taxAmount": "Rp 340.000",
         "issueDate": "2027-01-07",
-        "expiryDate": "2027-01-07"
+        "expiryDate": "2027-01-11"
       }
     },
     {
@@ -1614,13 +1664,13 @@
       "image_relpath": "pbb/pbb-007_train.png",
       "gt_txt_relpath": "pbb/pbb-007_train.gt.txt",
       "expected_fields": {
-        "nop": "73.71.016.013.019-0142.0",
+        "nop": "33.05.016.013.019-0142.0",
         "taxYear": "2026",
         "taxpayerName": "FAJAR MAHENDRA",
-        "objectAddress": "JL. SUDIRMAN NO. 45 MAKASSAR",
+        "objectAddress": "JL. SUDIRMAN NO. 45",
         "taxAmount": "Rp 375.000",
         "issueDate": "2026-01-08",
-        "expiryDate": "2027-01-07"
+        "expiryDate": "2027-01-11"
       }
     },
     {
@@ -1631,13 +1681,13 @@
       "image_relpath": "pbb/pbb-008_train.png",
       "gt_txt_relpath": "pbb/pbb-008_train.gt.txt",
       "expected_fields": {
-        "nop": "51.71.017.015.022-0149.1",
+        "nop": "73.71.017.015.022-0149.1",
         "taxYear": "2027",
         "taxpayerName": "INTAN WIJAYA",
-        "objectAddress": "JL. PAHLAWAN NO. 17 DENPASAR",
+        "objectAddress": "JL. PAHLAWAN NO. 17",
         "taxAmount": "Rp 410.000",
         "issueDate": "2027-01-09",
-        "expiryDate": "2027-06-27"
+        "expiryDate": "2027-07-01"
       }
     },
     {
@@ -1648,13 +1698,13 @@
       "image_relpath": "pbb/pbb-009_train.png",
       "gt_txt_relpath": "pbb/pbb-009_train.gt.txt",
       "expected_fields": {
-        "nop": "12.71.018.002.025-0156.2",
+        "nop": "51.71.018.002.025-0156.2",
         "taxYear": "2026",
         "taxpayerName": "HENDRA RAHMAWATI",
-        "objectAddress": "JL. KALIURANG NO. 7 MEDAN",
+        "objectAddress": "JL. KALIURANG NO. 7",
         "taxAmount": "Rp 445.000",
         "issueDate": "2026-01-10",
-        "expiryDate": "2027-11-29"
+        "expiryDate": "2027-12-03"
       }
     },
     {
@@ -1665,13 +1715,13 @@
       "image_relpath": "pbb/pbb-010_train.png",
       "gt_txt_relpath": "pbb/pbb-010_train.gt.txt",
       "expected_fields": {
-        "nop": "36.71.010.004.003-0163.0",
+        "nop": "72.04.010.004.003-0163.0",
         "taxYear": "2027",
         "taxpayerName": "LESTARI NASUTION",
-        "objectAddress": "JL. AHMAD YANI NO. 33 TANGERANG",
+        "objectAddress": "JL. AHMAD YANI NO. 33",
         "taxAmount": "Rp 165.000",
         "issueDate": "2027-01-11",
-        "expiryDate": "2027-06-27"
+        "expiryDate": "2027-07-01"
       }
     },
     {
@@ -1682,13 +1732,13 @@
       "image_relpath": "pbb/pbb-011_train.png",
       "gt_txt_relpath": "pbb/pbb-011_train.gt.txt",
       "expected_fields": {
-        "nop": "74.71.011.006.006-0170.1",
+        "nop": "72.71.011.006.006-0170.1",
         "taxYear": "2026",
         "taxpayerName": "JOKO SANTOSO",
-        "objectAddress": "JL. LAUTE NO. 92 KENDARI",
+        "objectAddress": "JL. LAUTE II NO. 92",
         "taxAmount": "Rp 200.000",
         "issueDate": "2026-01-12",
-        "expiryDate": "2027-04-13"
+        "expiryDate": "2027-04-17"
       }
     },
     {
@@ -1699,13 +1749,13 @@
       "image_relpath": "pbb/pbb-012_train.png",
       "gt_txt_relpath": "pbb/pbb-012_train.gt.txt",
       "expected_fields": {
-        "nop": "32.73.012.008.009-0177.2",
+        "nop": "74.71.012.008.009-0177.2",
         "taxYear": "2027",
         "taxpayerName": "MAYA NUGROHO",
-        "objectAddress": "JL. SUKASARI NO. 12 BANDUNG",
+        "objectAddress": "BTN PALUPI BLOK A NO. 04",
         "taxAmount": "Rp 235.000",
         "issueDate": "2027-01-13",
-        "expiryDate": "2027-11-29"
+        "expiryDate": "2027-12-03"
       }
     },
     {
@@ -1716,13 +1766,13 @@
       "image_relpath": "pbb/pbb-013_train.png",
       "gt_txt_relpath": "pbb/pbb-013_train.gt.txt",
       "expected_fields": {
-        "nop": "31.74.013.010.012-0184.0",
+        "nop": "32.73.013.010.012-0184.0",
         "taxYear": "2026",
         "taxpayerName": "RIZKY SYAM",
-        "objectAddress": "JL. KEMANG TIMUR NO. 8 JAKARTA",
+        "objectAddress": "JL. MADAKO NO. 12B",
         "taxAmount": "Rp 270.000",
         "issueDate": "2026-01-14",
-        "expiryDate": "2027-01-07"
+        "expiryDate": "2027-01-11"
       }
     },
     {
@@ -1733,13 +1783,13 @@
       "image_relpath": "pbb/pbb-014_train.png",
       "gt_txt_relpath": "pbb/pbb-014_train.gt.txt",
       "expected_fields": {
-        "nop": "35.78.014.012.015-0191.1",
+        "nop": "31.71.014.012.015-0191.1",
         "taxYear": "2027",
         "taxpayerName": "NINA PRATAMA",
-        "objectAddress": "JL. MERDEKA NO. 10 SURABAYA",
+        "objectAddress": "JL. MERDEKA NO. 10",
         "taxAmount": "Rp 305.000",
         "issueDate": "2027-01-15",
-        "expiryDate": "2027-04-13"
+        "expiryDate": "2027-04-17"
       }
     },
     {
@@ -1750,13 +1800,13 @@
       "image_relpath": "pbb/pbb-015_train.png",
       "gt_txt_relpath": "pbb/pbb-015_train.gt.txt",
       "expected_fields": {
-        "nop": "34.04.015.014.018-0198.2",
+        "nop": "35.78.015.014.018-0198.2",
         "taxYear": "2026",
         "taxpayerName": "TARIQ HIDAYAT",
-        "objectAddress": "JL. DIPONEGORO NO. 24 SLEMAN",
+        "objectAddress": "JL. DIPONEGORO NO. 24",
         "taxAmount": "Rp 340.000",
         "issueDate": "2026-01-16",
-        "expiryDate": "2027-02-07"
+        "expiryDate": "2027-02-11"
       }
     },
     {
@@ -1767,13 +1817,13 @@
       "image_relpath": "pbb/pbb-016_train.png",
       "gt_txt_relpath": "pbb/pbb-016_train.gt.txt",
       "expected_fields": {
-        "nop": "33.74.016.001.021-0205.0",
+        "nop": "34.04.016.001.021-0205.0",
         "taxYear": "2027",
         "taxpayerName": "PUTRI KUSUMAWATI",
-        "objectAddress": "JL. GATOT SUBROTO NO. 21 SEMARANG",
+        "objectAddress": "JL. GATOT SUBROTO NO. 21",
         "taxAmount": "Rp 375.000",
         "issueDate": "2027-01-02",
-        "expiryDate": "2027-04-13"
+        "expiryDate": "2027-04-17"
       }
     },
     {
@@ -1784,13 +1834,13 @@
       "image_relpath": "pbb/pbb-017_train.png",
       "gt_txt_relpath": "pbb/pbb-017_train.gt.txt",
       "expected_fields": {
-        "nop": "73.71.017.003.024-0212.1",
+        "nop": "33.05.017.003.024-0212.1",
         "taxYear": "2026",
         "taxpayerName": "WAHYU MAHENDRA",
-        "objectAddress": "JL. SUDIRMAN NO. 45 MAKASSAR",
+        "objectAddress": "JL. SUDIRMAN NO. 45",
         "taxAmount": "Rp 410.000",
         "issueDate": "2026-01-03",
-        "expiryDate": "2027-04-13"
+        "expiryDate": "2027-04-17"
       }
     },
     {
@@ -1801,13 +1851,13 @@
       "image_relpath": "pbb/pbb-018_train.png",
       "gt_txt_relpath": "pbb/pbb-018_train.gt.txt",
       "expected_fields": {
-        "nop": "51.71.018.005.002-0219.2",
+        "nop": "73.71.018.005.002-0219.2",
         "taxYear": "2027",
         "taxpayerName": "RINA WIJAYA",
-        "objectAddress": "JL. PAHLAWAN NO. 17 DENPASAR",
+        "objectAddress": "JL. PAHLAWAN NO. 17",
         "taxAmount": "Rp 445.000",
         "issueDate": "2027-01-04",
-        "expiryDate": "2027-01-07"
+        "expiryDate": "2027-01-11"
       }
     },
     {
@@ -1818,13 +1868,13 @@
       "image_relpath": "pbb/pbb-019_train.png",
       "gt_txt_relpath": "pbb/pbb-019_train.gt.txt",
       "expected_fields": {
-        "nop": "12.71.010.007.005-0226.0",
+        "nop": "51.71.010.007.005-0226.0",
         "taxYear": "2026",
         "taxpayerName": "ZULFIKAR RAHMAWATI",
-        "objectAddress": "JL. KALIURANG NO. 7 MEDAN",
+        "objectAddress": "JL. KALIURANG NO. 7",
         "taxAmount": "Rp 165.000",
         "issueDate": "2026-01-05",
-        "expiryDate": "2027-09-30"
+        "expiryDate": "2027-10-04"
       }
     },
     {
@@ -1835,13 +1885,13 @@
       "image_relpath": "pbb/pbb-020_train.png",
       "gt_txt_relpath": "pbb/pbb-020_train.gt.txt",
       "expected_fields": {
-        "nop": "36.71.011.009.008-0233.1",
+        "nop": "72.04.011.009.008-0233.1",
         "taxYear": "2027",
         "taxpayerName": "SITI NASUTION",
-        "objectAddress": "JL. AHMAD YANI NO. 33 TANGERANG",
+        "objectAddress": "JL. AHMAD YANI NO. 33",
         "taxAmount": "Rp 200.000",
         "issueDate": "2027-01-06",
-        "expiryDate": "2027-06-27"
+        "expiryDate": "2027-07-01"
       }
     },
     {
@@ -1852,13 +1902,13 @@
       "image_relpath": "pbb/pbb-021_train.png",
       "gt_txt_relpath": "pbb/pbb-021_train.gt.txt",
       "expected_fields": {
-        "nop": "74.71.012.011.011-0240.2",
+        "nop": "72.71.012.011.011-0240.2",
         "taxYear": "2026",
         "taxpayerName": "ANDI SANTOSO",
-        "objectAddress": "JL. LAUTE NO. 92 KENDARI",
+        "objectAddress": "JL. LAUTE II NO. 92",
         "taxAmount": "Rp 235.000",
         "issueDate": "2026-01-07",
-        "expiryDate": "2027-06-27"
+        "expiryDate": "2027-07-01"
       }
     },
     {
@@ -1869,13 +1919,13 @@
       "image_relpath": "pbb/pbb-022_train.png",
       "gt_txt_relpath": "pbb/pbb-022_train.gt.txt",
       "expected_fields": {
-        "nop": "32.73.013.013.014-0247.0",
+        "nop": "74.71.013.013.014-0247.0",
         "taxYear": "2027",
         "taxpayerName": "AYU NUGROHO",
-        "objectAddress": "JL. SUKASARI NO. 12 BANDUNG",
+        "objectAddress": "BTN PALUPI BLOK A NO. 04",
         "taxAmount": "Rp 270.000",
         "issueDate": "2027-01-08",
-        "expiryDate": "2027-04-13"
+        "expiryDate": "2027-04-17"
       }
     },
     {
@@ -1886,13 +1936,13 @@
       "image_relpath": "pbb/pbb-023_train.png",
       "gt_txt_relpath": "pbb/pbb-023_train.gt.txt",
       "expected_fields": {
-        "nop": "31.74.014.015.017-0254.1",
+        "nop": "32.73.014.015.017-0254.1",
         "taxYear": "2026",
         "taxpayerName": "BUDI SYAM",
-        "objectAddress": "JL. KEMANG TIMUR NO. 8 JAKARTA",
+        "objectAddress": "JL. MADAKO NO. 12B",
         "taxAmount": "Rp 305.000",
         "issueDate": "2026-01-09",
-        "expiryDate": "2027-06-27"
+        "expiryDate": "2027-07-01"
       }
     },
     {
@@ -1903,13 +1953,13 @@
       "image_relpath": "pbb/pbb-024_train.png",
       "gt_txt_relpath": "pbb/pbb-024_train.gt.txt",
       "expected_fields": {
-        "nop": "35.78.015.002.020-0261.2",
+        "nop": "31.71.015.002.020-0261.2",
         "taxYear": "2027",
         "taxpayerName": "DEWI PRATAMA",
-        "objectAddress": "JL. MERDEKA NO. 10 SURABAYA",
+        "objectAddress": "JL. MERDEKA NO. 10",
         "taxAmount": "Rp 340.000",
         "issueDate": "2027-01-10",
-        "expiryDate": "2027-01-07"
+        "expiryDate": "2027-01-11"
       }
     },
     {
@@ -1920,13 +1970,13 @@
       "image_relpath": "pbb/pbb-025_train.png",
       "gt_txt_relpath": "pbb/pbb-025_train.gt.txt",
       "expected_fields": {
-        "nop": "34.04.016.004.023-0268.0",
+        "nop": "35.78.016.004.023-0268.0",
         "taxYear": "2026",
         "taxpayerName": "DEDI HIDAYAT",
-        "objectAddress": "JL. DIPONEGORO NO. 24 SLEMAN",
+        "objectAddress": "JL. DIPONEGORO NO. 24",
         "taxAmount": "Rp 375.000",
         "issueDate": "2026-01-11",
-        "expiryDate": "2027-02-07"
+        "expiryDate": "2027-02-11"
       }
     },
     {
@@ -1937,13 +1987,13 @@
       "image_relpath": "pbb/pbb-026_val.png",
       "gt_txt_relpath": "pbb/pbb-026_val.gt.txt",
       "expected_fields": {
-        "nop": "33.74.017.006.001-0275.1",
+        "nop": "34.04.017.006.001-0275.1",
         "taxYear": "2027",
         "taxpayerName": "FITRI KUSUMAWATI",
-        "objectAddress": "JL. GATOT SUBROTO NO. 21 SEMARANG",
+        "objectAddress": "JL. GATOT SUBROTO NO. 21",
         "taxAmount": "Rp 410.000",
         "issueDate": "2027-01-12",
-        "expiryDate": "2027-11-29"
+        "expiryDate": "2027-12-03"
       }
     },
     {
@@ -1954,13 +2004,13 @@
       "image_relpath": "pbb/pbb-027_val.png",
       "gt_txt_relpath": "pbb/pbb-027_val.gt.txt",
       "expected_fields": {
-        "nop": "73.71.018.008.004-0282.2",
+        "nop": "33.05.018.008.004-0282.2",
         "taxYear": "2026",
         "taxpayerName": "FAJAR MAHENDRA",
-        "objectAddress": "JL. SUDIRMAN NO. 45 MAKASSAR",
+        "objectAddress": "JL. SUDIRMAN NO. 45",
         "taxAmount": "Rp 445.000",
         "issueDate": "2026-01-13",
-        "expiryDate": "2027-06-27"
+        "expiryDate": "2027-07-01"
       }
     },
     {
@@ -1971,13 +2021,13 @@
       "image_relpath": "pbb/pbb-028_val.png",
       "gt_txt_relpath": "pbb/pbb-028_val.gt.txt",
       "expected_fields": {
-        "nop": "51.71.010.010.007-0289.0",
+        "nop": "73.71.010.010.007-0289.0",
         "taxYear": "2027",
         "taxpayerName": "INTAN WIJAYA",
-        "objectAddress": "JL. PAHLAWAN NO. 17 DENPASAR",
+        "objectAddress": "JL. PAHLAWAN NO. 17",
         "taxAmount": "Rp 165.000",
         "issueDate": "2027-01-14",
-        "expiryDate": "2027-06-27"
+        "expiryDate": "2027-07-01"
       }
     },
     {
@@ -1988,13 +2038,13 @@
       "image_relpath": "pbb/pbb-029_val.png",
       "gt_txt_relpath": "pbb/pbb-029_val.gt.txt",
       "expected_fields": {
-        "nop": "12.71.011.012.010-0296.1",
+        "nop": "51.71.011.012.010-0296.1",
         "taxYear": "2026",
         "taxpayerName": "HENDRA RAHMAWATI",
-        "objectAddress": "JL. KALIURANG NO. 7 MEDAN",
+        "objectAddress": "JL. KALIURANG NO. 7",
         "taxAmount": "Rp 200.000",
         "issueDate": "2026-01-15",
-        "expiryDate": "2027-11-29"
+        "expiryDate": "2027-12-03"
       }
     },
     {
@@ -2005,13 +2055,13 @@
       "image_relpath": "pbb/pbb-030_val.png",
       "gt_txt_relpath": "pbb/pbb-030_val.gt.txt",
       "expected_fields": {
-        "nop": "36.71.012.014.013-0303.2",
+        "nop": "72.04.012.014.013-0303.2",
         "taxYear": "2027",
         "taxpayerName": "LESTARI NASUTION",
-        "objectAddress": "JL. AHMAD YANI NO. 33 TANGERANG",
+        "objectAddress": "JL. AHMAD YANI NO. 33",
         "taxAmount": "Rp 235.000",
         "issueDate": "2027-01-16",
-        "expiryDate": "2027-11-29"
+        "expiryDate": "2027-12-03"
       }
     },
     {
@@ -2022,13 +2072,13 @@
       "image_relpath": "pbb/pbb-031_test.png",
       "gt_txt_relpath": "pbb/pbb-031_test.gt.txt",
       "expected_fields": {
-        "nop": "74.71.013.001.016-0310.0",
+        "nop": "72.71.013.001.016-0310.0",
         "taxYear": "2026",
         "taxpayerName": "JOKO SANTOSO",
-        "objectAddress": "JL. LAUTE NO. 92 KENDARI",
+        "objectAddress": "JL. LAUTE II NO. 92",
         "taxAmount": "Rp 270.000",
         "issueDate": "2026-01-02",
-        "expiryDate": "2027-04-13"
+        "expiryDate": "2027-04-17"
       }
     },
     {
@@ -2039,13 +2089,13 @@
       "image_relpath": "pbb/pbb-032_test.png",
       "gt_txt_relpath": "pbb/pbb-032_test.gt.txt",
       "expected_fields": {
-        "nop": "32.73.014.003.019-0317.1",
+        "nop": "74.71.014.003.019-0317.1",
         "taxYear": "2027",
         "taxpayerName": "MAYA NUGROHO",
-        "objectAddress": "JL. SUKASARI NO. 12 BANDUNG",
+        "objectAddress": "BTN PALUPI BLOK A NO. 04",
         "taxAmount": "Rp 305.000",
         "issueDate": "2027-01-03",
-        "expiryDate": "2027-11-29"
+        "expiryDate": "2027-12-03"
       }
     },
     {
@@ -2056,13 +2106,13 @@
       "image_relpath": "pbb/pbb-033_test.png",
       "gt_txt_relpath": "pbb/pbb-033_test.gt.txt",
       "expected_fields": {
-        "nop": "31.74.015.005.022-0324.2",
+        "nop": "32.73.015.005.022-0324.2",
         "taxYear": "2026",
         "taxpayerName": "RIZKY SYAM",
-        "objectAddress": "JL. KEMANG TIMUR NO. 8 JAKARTA",
+        "objectAddress": "JL. MADAKO NO. 12B",
         "taxAmount": "Rp 340.000",
         "issueDate": "2026-01-04",
-        "expiryDate": "2027-11-29"
+        "expiryDate": "2027-12-03"
       }
     },
     {
@@ -2073,13 +2123,13 @@
       "image_relpath": "pbb/pbb-034_test.png",
       "gt_txt_relpath": "pbb/pbb-034_test.gt.txt",
       "expected_fields": {
-        "nop": "35.78.016.007.025-0331.0",
+        "nop": "31.71.016.007.025-0331.0",
         "taxYear": "2027",
         "taxpayerName": "NINA PRATAMA",
-        "objectAddress": "JL. MERDEKA NO. 10 SURABAYA",
+        "objectAddress": "JL. MERDEKA NO. 10",
         "taxAmount": "Rp 375.000",
         "issueDate": "2027-01-05",
-        "expiryDate": "2027-06-27"
+        "expiryDate": "2027-07-01"
       }
     },
     {
@@ -2090,13 +2140,13 @@
       "image_relpath": "pbb/pbb-035_test.png",
       "gt_txt_relpath": "pbb/pbb-035_test.gt.txt",
       "expected_fields": {
-        "nop": "34.04.017.009.003-0338.1",
+        "nop": "35.78.017.009.003-0338.1",
         "taxYear": "2026",
         "taxpayerName": "TARIQ HIDAYAT",
-        "objectAddress": "JL. DIPONEGORO NO. 24 SLEMAN",
+        "objectAddress": "JL. DIPONEGORO NO. 24",
         "taxAmount": "Rp 410.000",
         "issueDate": "2026-01-06",
-        "expiryDate": "2027-04-13"
+        "expiryDate": "2027-04-17"
       }
     },
     {
@@ -2107,13 +2157,13 @@
       "image_relpath": "pbb/pbb-036_test.png",
       "gt_txt_relpath": "pbb/pbb-036_test.gt.txt",
       "expected_fields": {
-        "nop": "33.74.018.011.006-0345.2",
+        "nop": "34.04.018.011.006-0345.2",
         "taxYear": "2027",
         "taxpayerName": "PUTRI KUSUMAWATI",
-        "objectAddress": "JL. GATOT SUBROTO NO. 21 SEMARANG",
+        "objectAddress": "JL. GATOT SUBROTO NO. 21",
         "taxAmount": "Rp 445.000",
         "issueDate": "2027-01-07",
-        "expiryDate": "2027-01-07"
+        "expiryDate": "2027-01-11"
       }
     },
     {
@@ -2124,13 +2174,13 @@
       "image_relpath": "pbb/pbb-037_test.png",
       "gt_txt_relpath": "pbb/pbb-037_test.gt.txt",
       "expected_fields": {
-        "nop": "73.71.010.013.009-0352.0",
+        "nop": "33.05.010.013.009-0352.0",
         "taxYear": "2026",
         "taxpayerName": "WAHYU MAHENDRA",
-        "objectAddress": "JL. SUDIRMAN NO. 45 MAKASSAR",
+        "objectAddress": "JL. SUDIRMAN NO. 45",
         "taxAmount": "Rp 165.000",
         "issueDate": "2026-01-08",
-        "expiryDate": "2027-06-27"
+        "expiryDate": "2027-07-01"
       }
     },
     {
@@ -2141,13 +2191,13 @@
       "image_relpath": "pbb/pbb-038_test.png",
       "gt_txt_relpath": "pbb/pbb-038_test.gt.txt",
       "expected_fields": {
-        "nop": "51.71.011.015.012-0359.1",
+        "nop": "73.71.011.015.012-0359.1",
         "taxYear": "2027",
         "taxpayerName": "RINA WIJAYA",
-        "objectAddress": "JL. PAHLAWAN NO. 17 DENPASAR",
+        "objectAddress": "JL. PAHLAWAN NO. 17",
         "taxAmount": "Rp 200.000",
         "issueDate": "2027-01-09",
-        "expiryDate": "2027-04-13"
+        "expiryDate": "2027-04-17"
       }
     },
     {
@@ -2158,13 +2208,13 @@
       "image_relpath": "pbb/pbb-039_test.png",
       "gt_txt_relpath": "pbb/pbb-039_test.gt.txt",
       "expected_fields": {
-        "nop": "12.71.012.002.015-0366.2",
+        "nop": "51.71.012.002.015-0366.2",
         "taxYear": "2026",
         "taxpayerName": "ZULFIKAR RAHMAWATI",
-        "objectAddress": "JL. KALIURANG NO. 7 MEDAN",
+        "objectAddress": "JL. KALIURANG NO. 7",
         "taxAmount": "Rp 235.000",
         "issueDate": "2026-01-10",
-        "expiryDate": "2027-11-29"
+        "expiryDate": "2027-12-03"
       }
     },
     {
@@ -2175,13 +2225,13 @@
       "image_relpath": "pbb/pbb-040_test.png",
       "gt_txt_relpath": "pbb/pbb-040_test.gt.txt",
       "expected_fields": {
-        "nop": "36.71.013.004.018-0373.0",
+        "nop": "72.04.013.004.018-0373.0",
         "taxYear": "2027",
         "taxpayerName": "SITI NASUTION",
-        "objectAddress": "JL. AHMAD YANI NO. 33 TANGERANG",
+        "objectAddress": "JL. AHMAD YANI NO. 33",
         "taxAmount": "Rp 270.000",
         "issueDate": "2027-01-11",
-        "expiryDate": "2027-09-30"
+        "expiryDate": "2027-10-04"
       }
     },
     {
@@ -2192,13 +2242,13 @@
       "image_relpath": "pbb/pbb-041_test.png",
       "gt_txt_relpath": "pbb/pbb-041_test.gt.txt",
       "expected_fields": {
-        "nop": "74.71.014.006.021-0380.1",
+        "nop": "72.71.014.006.021-0380.1",
         "taxYear": "2026",
         "taxpayerName": "ANDI SANTOSO",
-        "objectAddress": "JL. LAUTE NO. 92 KENDARI",
+        "objectAddress": "JL. LAUTE II NO. 92",
         "taxAmount": "Rp 305.000",
         "issueDate": "2026-01-12",
-        "expiryDate": "2027-09-30"
+        "expiryDate": "2027-10-04"
       }
     },
     {
@@ -2209,13 +2259,13 @@
       "image_relpath": "pbb/pbb-042_test.png",
       "gt_txt_relpath": "pbb/pbb-042_test.gt.txt",
       "expected_fields": {
-        "nop": "32.73.015.008.024-0387.2",
+        "nop": "74.71.015.008.024-0387.2",
         "taxYear": "2027",
         "taxpayerName": "AYU NUGROHO",
-        "objectAddress": "JL. SUKASARI NO. 12 BANDUNG",
+        "objectAddress": "BTN PALUPI BLOK A NO. 04",
         "taxAmount": "Rp 340.000",
         "issueDate": "2027-01-13",
-        "expiryDate": "2027-04-13"
+        "expiryDate": "2027-04-17"
       }
     },
     {
@@ -2226,13 +2276,13 @@
       "image_relpath": "pbb/pbb-043_test.png",
       "gt_txt_relpath": "pbb/pbb-043_test.gt.txt",
       "expected_fields": {
-        "nop": "31.74.016.010.002-0394.0",
+        "nop": "32.73.016.010.002-0394.0",
         "taxYear": "2026",
         "taxpayerName": "BUDI SYAM",
-        "objectAddress": "JL. KEMANG TIMUR NO. 8 JAKARTA",
+        "objectAddress": "JL. MADAKO NO. 12B",
         "taxAmount": "Rp 375.000",
         "issueDate": "2026-01-14",
-        "expiryDate": "2027-01-07"
+        "expiryDate": "2027-01-11"
       }
     },
     {
@@ -2243,13 +2293,13 @@
       "image_relpath": "pbb/pbb-044_test.png",
       "gt_txt_relpath": "pbb/pbb-044_test.gt.txt",
       "expected_fields": {
-        "nop": "35.78.017.012.005-0401.1",
+        "nop": "31.71.017.012.005-0401.1",
         "taxYear": "2027",
         "taxpayerName": "DEWI PRATAMA",
-        "objectAddress": "JL. MERDEKA NO. 10 SURABAYA",
+        "objectAddress": "JL. MERDEKA NO. 10",
         "taxAmount": "Rp 410.000",
         "issueDate": "2027-01-15",
-        "expiryDate": "2027-04-13"
+        "expiryDate": "2027-04-17"
       }
     },
     {
@@ -2260,13 +2310,13 @@
       "image_relpath": "pbb/pbb-045_test.png",
       "gt_txt_relpath": "pbb/pbb-045_test.gt.txt",
       "expected_fields": {
-        "nop": "34.04.018.014.008-0408.2",
+        "nop": "35.78.018.014.008-0408.2",
         "taxYear": "2026",
         "taxpayerName": "DEDI HIDAYAT",
-        "objectAddress": "JL. DIPONEGORO NO. 24 SLEMAN",
+        "objectAddress": "JL. DIPONEGORO NO. 24",
         "taxAmount": "Rp 445.000",
         "issueDate": "2026-01-16",
-        "expiryDate": "2027-06-27"
+        "expiryDate": "2027-07-01"
       }
     },
     {
@@ -2277,13 +2327,13 @@
       "image_relpath": "pbb/pbb-046_test.png",
       "gt_txt_relpath": "pbb/pbb-046_test.gt.txt",
       "expected_fields": {
-        "nop": "33.74.010.001.011-0415.0",
+        "nop": "34.04.010.001.011-0415.0",
         "taxYear": "2027",
         "taxpayerName": "FITRI KUSUMAWATI",
-        "objectAddress": "JL. GATOT SUBROTO NO. 21 SEMARANG",
+        "objectAddress": "JL. GATOT SUBROTO NO. 21",
         "taxAmount": "Rp 165.000",
         "issueDate": "2027-01-02",
-        "expiryDate": "2027-01-07"
+        "expiryDate": "2027-01-11"
       }
     },
     {
@@ -2294,13 +2344,13 @@
       "image_relpath": "pbb/pbb-047_test.png",
       "gt_txt_relpath": "pbb/pbb-047_test.gt.txt",
       "expected_fields": {
-        "nop": "73.71.011.003.014-0422.1",
+        "nop": "33.05.011.003.014-0422.1",
         "taxYear": "2026",
         "taxpayerName": "FAJAR MAHENDRA",
-        "objectAddress": "JL. SUDIRMAN NO. 45 MAKASSAR",
+        "objectAddress": "JL. SUDIRMAN NO. 45",
         "taxAmount": "Rp 200.000",
         "issueDate": "2026-01-03",
-        "expiryDate": "2027-06-27"
+        "expiryDate": "2027-07-01"
       }
     },
     {
@@ -2311,13 +2361,13 @@
       "image_relpath": "pbb/pbb-048_test.png",
       "gt_txt_relpath": "pbb/pbb-048_test.gt.txt",
       "expected_fields": {
-        "nop": "51.71.012.005.017-0429.2",
+        "nop": "73.71.012.005.017-0429.2",
         "taxYear": "2027",
         "taxpayerName": "INTAN WIJAYA",
-        "objectAddress": "JL. PAHLAWAN NO. 17 DENPASAR",
+        "objectAddress": "JL. PAHLAWAN NO. 17",
         "taxAmount": "Rp 235.000",
         "issueDate": "2027-01-04",
-        "expiryDate": "2027-02-07"
+        "expiryDate": "2027-02-11"
       }
     },
     {
@@ -2328,13 +2378,13 @@
       "image_relpath": "pbb/pbb-049_test.png",
       "gt_txt_relpath": "pbb/pbb-049_test.gt.txt",
       "expected_fields": {
-        "nop": "12.71.013.007.020-0436.0",
+        "nop": "51.71.013.007.020-0436.0",
         "taxYear": "2026",
         "taxpayerName": "HENDRA RAHMAWATI",
-        "objectAddress": "JL. KALIURANG NO. 7 MEDAN",
+        "objectAddress": "JL. KALIURANG NO. 7",
         "taxAmount": "Rp 270.000",
         "issueDate": "2026-01-05",
-        "expiryDate": "2027-02-07"
+        "expiryDate": "2027-02-11"
       }
     },
     {
@@ -2345,13 +2395,13 @@
       "image_relpath": "pbb/pbb-050_test.png",
       "gt_txt_relpath": "pbb/pbb-050_test.gt.txt",
       "expected_fields": {
-        "nop": "36.71.014.009.023-0443.1",
+        "nop": "72.04.014.009.023-0443.1",
         "taxYear": "2027",
         "taxpayerName": "LESTARI NASUTION",
-        "objectAddress": "JL. AHMAD YANI NO. 33 TANGERANG",
+        "objectAddress": "JL. AHMAD YANI NO. 33",
         "taxAmount": "Rp 305.000",
         "issueDate": "2027-01-06",
-        "expiryDate": "2027-01-07"
+        "expiryDate": "2027-01-11"
       }
     }
   ]

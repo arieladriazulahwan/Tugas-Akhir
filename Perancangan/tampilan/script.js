@@ -18,7 +18,7 @@ let currentAuthModalTab = "login";
 let lastOcrSubmissionMeta = null;
 let currentDocFilter = "ALL";
 let currentReminderFilter = "ALL";
-let currentExtractionMode = "HYBRID";
+const DEFAULT_EXTRACTION_MODE = "HYBRID";
 
 // Mock Data (selaras dengan seed.sql: SIM, STNK, SPPT PBB-P2)
 const initialMockDocuments = [
@@ -169,55 +169,6 @@ function rebuildLocalReminders() {
 }
 
 /* ========================================================
-   Dual-Metric Levenshtein & Partial Alignment
-   ======================================================== */
-function levenshteinDistance(s1, s2) {
-  const a = (s1 || "").toUpperCase().trim();
-  const b = (s2 || "").toUpperCase().trim();
-
-  if (a === b) return 0;
-  if (!a.length) return b.length;
-  if (!b.length) return a.length;
-
-  const matrix = [];
-  for (let i = 0; i <= b.length; i++) matrix[i] = [i];
-  for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
-
-  for (let i = 1; i <= b.length; i++) {
-    for (let j = 1; j <= a.length; j++) {
-      if (b.charAt(i - 1) === a.charAt(j - 1)) {
-        matrix[i][j] = matrix[i - 1][j - 1];
-      } else {
-        matrix[i][j] = Math.min(
-          matrix[i - 1][j - 1] + 1,
-          matrix[i][j - 1] + 1,
-          matrix[i - 1][j] + 1
-        );
-      }
-    }
-  }
-  return matrix[b.length][a.length];
-}
-
-function calculateStringSimilarity(s1, s2) {
-  const a = (s1 || "").toUpperCase().trim();
-  const b = (s2 || "").toUpperCase().trim();
-  const maxLen = Math.max(a.length, b.length);
-  if (maxLen === 0) return 1.0;
-  const globalSim = Math.max(0, 1.0 - levenshteinDistance(a, b) / maxLen);
-
-  let partialSim = 0;
-  if (a.length >= 4 && a.length <= b.length) {
-    for (let i = 0; i <= b.length - a.length; i++) {
-      const slice = b.slice(i, i + a.length);
-      const sim = 1 - levenshteinDistance(a, slice) / a.length;
-      if (sim > partialSim) partialSim = sim;
-    }
-  }
-  return Math.max(globalSim, partialSim);
-}
-
-/* ========================================================
    Lifecycle & Initialization
    ======================================================== */
 document.addEventListener("DOMContentLoaded", async () => {
@@ -324,7 +275,7 @@ async function checkBackendConnection() {
     if (response.ok) {
       isBackendConnected = true;
       dot.className = "status-dot online";
-      text.textContent = authToken ? "API & JWT Aktif" : "API Siap (Perlu Login)";
+      text.textContent = authToken ? "Terhubung" : "Server Siap";
       updateAuthHeaderUI();
       return;
     }
@@ -334,7 +285,7 @@ async function checkBackendConnection() {
 
   isBackendConnected = false;
   dot.className = "status-dot mock";
-  text.textContent = "Mode Mock Aktif";
+  text.textContent = "Mode Lokal";
   updateAuthHeaderUI();
 }
 
@@ -660,29 +611,6 @@ function setAddMode(mode) {
   }
 }
 
-function setExtractionMode(mode) {
-  currentExtractionMode = mode;
-  const btnHybrid = document.getElementById("btn-mode-hybrid");
-  const btnBaseline = document.getElementById("btn-mode-baseline");
-  const descEl = document.getElementById("hie-mode-desc");
-
-  if (mode === "HYBRID") {
-    btnHybrid?.classList.add("active");
-    btnBaseline?.classList.remove("active");
-    if (descEl) {
-      descEl.innerHTML = `Mode <strong>Dual-Metric Hybrid</strong> memadukan Levenshtein, Partial Alignment (&ge;0.75), pemilah 4 peran tanggal, dan Regex.`;
-    }
-    showToast("Mode Dual-Metric Hybrid diaktifkan!");
-  } else {
-    btnBaseline?.classList.add("active");
-    btnHybrid?.classList.remove("active");
-    if (descEl) {
-      descEl.innerHTML = `Mode <strong>Baseline</strong> menggunakan Regex kaku (exact pattern). Label terpotong / derau OCR gagal dikenali.`;
-    }
-    showToast("Mode Baseline (Regex standar) diaktifkan!");
-  }
-}
-
 function setDocTypeFilter(type) {
   currentDocFilter = type;
   document.querySelectorAll(".filter-pills .pill").forEach(p => {
@@ -739,7 +667,7 @@ async function processSelectedImage(file) {
     try {
       const formData = new FormData();
       formData.append("image", file);
-      formData.append("extraction_mode", currentExtractionMode);
+      formData.append("extraction_mode", DEFAULT_EXTRACTION_MODE);
 
       const response = await fetch(`${API_BASE_URL}/ocr`, {
         method: "POST",
@@ -762,21 +690,17 @@ async function processSelectedImage(file) {
         lastOcrSubmissionMeta = {
           raw_text: resJson.data.extractedText || "",
           extracted_data: extracted || {},
-          extraction_method: `OCR+${currentExtractionMode}_IE`,
+          extraction_method: `OCR+${DEFAULT_EXTRACTION_MODE}_IE`,
           date_role_confidence: drCls?.overall_confidence ?? cls?.confidence_score ?? null
         };
         showOcrResultForm(extracted, {
-          mode: currentExtractionMode,
-          confidence: drCls?.overall_confidence ?? cls?.confidence_score ?? 0.95,
-          insight: cls?.needs_manual_selection || drCls?.needs_manual_selection
-            ? "Keyakinan klasifikasi / peran tanggal < 70%. Harap verifikasi tipe & tanggal secara manual."
-            : `Terklasifikasi sebagai ${cls?.predicted_type || extracted.documentType} via Sharp (border 30px) + Multi-PSM Tesseract.`
+          confidence: drCls?.overall_confidence ?? cls?.confidence_score ?? 0.95
         });
-        showToast("Gambar berhasil dipindai oleh Tesseract OCR!");
+        showToast("Gambar berhasil dipindai!");
         return;
       }
     } catch (err) {
-      console.warn("Koneksi OCR backend gagal, menggunakan simulasi ekstraksi client", err);
+      console.warn("Koneksi OCR backend gagal, menggunakan simulasi lokal", err);
     }
   }
 
@@ -793,204 +717,13 @@ async function processSelectedImage(file) {
       address: "JL. SAM RATULANGI NO. 42 PALU",
       occupation: "PEGAWAI NEGERI",
       expiryDate: "2028-06-16",
-      warnings: ["Peran tanggal FIVE_YEAR_EXPIRY dipisahkan dari tanggal lahir."]
+      warnings: []
     };
     showOcrResultForm(mockHie, {
-      mode: currentExtractionMode,
-      confidence: 0.978,
-      insight: "Simulasi Client-Side Dual-Metric HIE"
+      confidence: 0.978
     });
-    showToast("Ekstraksi OCR & HIE Selesai!");
+    showToast("Pembacaan dokumen selesai!");
   }, 850);
-}
-
-/* ========================================================
-   Quick Testing Sample Loaders (SIM, STNK, SPPT PBB, KTP Rejection)
-   ======================================================== */
-function loadSampleKtpReject() {
-  const loading = document.getElementById("ocr-loading");
-  loading?.classList.remove("hidden");
-  setTimeout(() => {
-    loading?.classList.add("hidden");
-    showPoliteKtpRejection(
-      "Dokumen KTP-el berlaku seumur hidup dan berada di luar cakupan pengingat masa berlaku rutin PindaiMasa (hanya mendukung SIM, STNK, dan SPPT PBB). Foto sementara telah dihapus otomatis."
-    );
-  }, 450);
-}
-
-function loadSampleSimNormal() {
-  runSampleExtraction({
-    title: "SIM C Bersih",
-    documentType: "SIM",
-    licenseClass: "C",
-    licenseNumber: "3242-7707-000031",
-    fullName: "SANDRA ZULVIKAR SYAM",
-    placeOfBirth: "PALU",
-    dateOfBirth: "1977-07-01",
-    gender: "Laki-laki",
-    address: "JL. SAM RATULANGI NO. 42 PALU",
-    occupation: "PEGAWAI NEGERI",
-    issueDate: "2023-06-16",
-    expiryDate: "2028-06-16",
-    warnings: [],
-    insight: "✨ Pemilah peran tanggal memisahkan 01-07-1977 (Non-Kedaluwarsa) dari 16-06-2028 (Lima Tahunan)."
-  });
-}
-
-function loadSampleSimNoisy() {
-  if (currentExtractionMode === "BASELINE") {
-    runSampleExtraction({
-      title: "SIM Berderau (Gagal di Mode Baseline)",
-      documentType: "SIM",
-      licenseClass: "C",
-      licenseNumber: "3242-7707-000031",
-      fullName: "SANDRA ZULVIKAR SYAM",
-      placeOfBirth: "PALU",
-      dateOfBirth: "1977-07-01",
-      address: "JL. SAM RATULANGI NO. 42",
-      issueDate: "2023-06-16",
-      expiryDate: "",
-      warnings: ["⚠️ Mode Baseline Gagal: Label terpotong 'RLAKU HING6A' gagal dicocokkan Regex kaku."],
-      isFailureDemo: true,
-      insight: "⚠️ Kegagalan Baseline: Label terpotong & typo 'RLAKU HING6A' terlewat."
-    });
-  } else {
-    const simDual = calculateStringSimilarity("RLAKU HING6A", "BERLAKU HINGGA").toFixed(2);
-    runSampleExtraction({
-      title: "SIM Berderau (Pulih via Dual-Metric Hybrid)",
-      documentType: "SIM",
-      licenseClass: "C",
-      licenseNumber: "3242-7707-000031",
-      fullName: "SANDRA ZULVIKAR SYAM",
-      placeOfBirth: "PALU",
-      dateOfBirth: "1977-07-01",
-      address: "JL. SAM RATULANGI NO. 42 PALU",
-      issueDate: "2023-06-16",
-      expiryDate: "2028-06-16",
-      warnings: [`✨ Dual-Metric Partial Alignment: 'RLAKU HING6A' → 'BERLAKU HINGGA' (Sim: ${simDual} ≥ 0.75).`],
-      insight: `✨ Sukses Dual-Metric Hybrid: Potongan label terpotong berhasil diselamatkan (Sim: ${simDual})!`
-    });
-  }
-}
-
-function loadSampleStnkNormal() {
-  runSampleExtraction({
-    title: "STNK Bersih (Siklus Ganda)",
-    documentType: "STNK",
-    plateNumber: "DN 4589 XY",
-    ownerName: "ARIEL ADRIAZUL AHWAN",
-    brandType: "HONDA / VARIO 160",
-    frameNumber: "MH1KF1212PK123456",
-    engineNumber: "KF12E1234567",
-    issueDate: "2022-11-05",
-    annualDueDate: getOffsetDateString(6),
-    expiryDate: "2027-11-05",
-    warnings: ["Terdeteksi siklus ganda: PKB Tahunan & Plat TNKB 5 Tahunan."],
-    insight: "✨ Pemilah peran memisahkan STNK_PKB_ANNUAL dan FIVE_YEAR_EXPIRY secara akurat."
-  });
-}
-
-function loadSampleStnkNoisy() {
-  if (currentExtractionMode === "BASELINE") {
-    runSampleExtraction({
-      title: "STNK Berderau (Gagal di Mode Baseline)",
-      documentType: "STNK",
-      plateNumber: "DN 4589 XY",
-      ownerName: "ARIEL ADRIAZUL AHWAN",
-      brandType: "HONDA / VARIO 160",
-      issueDate: "2022-11-05",
-      annualDueDate: "",
-      expiryDate: "",
-      warnings: ["⚠️ Mode Baseline Gagal: Label 'TUH TEMP0 PAJAK' & 'M4SA 8ERL4KU' terlewat oleh Regex."],
-      isFailureDemo: true,
-      insight: "⚠️ Kegagalan Baseline: Label terpotong & angka menggantikan huruf tidak dikenali."
-    });
-  } else {
-    const simDual = calculateStringSimilarity("TUH TEMP0 PAJAK", "JATUH TEMPO PAJAK").toFixed(2);
-    runSampleExtraction({
-      title: "STNK Berderau (Pulih via Dual-Metric Hybrid)",
-      documentType: "STNK",
-      plateNumber: "DN 4589 XY",
-      ownerName: "ARIEL ADRIAZUL AHWAN",
-      brandType: "HONDA / VARIO 160",
-      frameNumber: "MH1KF1212PK123456",
-      engineNumber: "KF12E1234567",
-      issueDate: "2022-11-05",
-      annualDueDate: getOffsetDateString(6),
-      expiryDate: "2027-11-05",
-      warnings: [`✨ Dual-Metric Recovery: 'TUH TEMP0 PAJAK' → 'JATUH TEMPO PAJAK' (Sim: ${simDual} ≥ 0.75).`],
-      insight: `✨ Sukses Dual-Metric Hybrid: Siklus ganda PKB & Plat 5Y pulih 100%!`
-    });
-  }
-}
-
-function loadSamplePbbNormal() {
-  const pbbDue = getOffsetDateString(21);
-  runSampleExtraction({
-    title: "SPPT PBB-P2 Bersih",
-    documentType: "PBB",
-    nop: "72.71.010.001.001-0123.0",
-    taxYear: "2026",
-    taxpayerName: "BUDI SANTOSO",
-    objectAddress: "JL. MOH. YAMIN NO. 15 PALU",
-    taxAmount: "Rp 245.000",
-    issueDate: "2026-02-10",
-    expiryDate: pbbDue,
-    warnings: ["Tanggal penetapan 2026-02-10 diklasifikasikan NON_EXPIRY_DATE agar tidak tertukar jatuh tempo."],
-    insight: "✨ NOP 18 digit & jatuh tempo tahunan PBB terekstraksi sempurna."
-  });
-}
-
-function loadSamplePbbNoisy() {
-  const pbbDue = getOffsetDateString(21);
-  if (currentExtractionMode === "BASELINE") {
-    runSampleExtraction({
-      title: "SPPT PBB Berderau (Gagal di Mode Baseline)",
-      documentType: "PBB",
-      nop: "",
-      taxYear: "",
-      taxpayerName: "",
-      issueDate: "",
-      expiryDate: "",
-      warnings: ["⚠️ Mode Baseline Gagal: NOP '72.71.O1O...' & potongan label 'TUH TEMP0' gagal diekstraksi."],
-      isFailureDemo: true,
-      insight: "⚠️ Kegagalan Baseline: Substitusi O->0 pada NOP 18 digit & label terpotong gagal."
-    });
-  } else {
-    const simDual = calculateStringSimilarity("TUH TEMP0", "TANGGAL JATUH TEMPO").toFixed(2);
-    runSampleExtraction({
-      title: "SPPT PBB Berderau (Pulih via Dual-Metric Hybrid)",
-      documentType: "PBB",
-      nop: "72.71.010.001.001-0123.0",
-      taxYear: "2026",
-      taxpayerName: "BUDI SANTOSO",
-      objectAddress: "JL. MOH. YAMIN NO. 15 PALU",
-      taxAmount: "Rp 245.000",
-      issueDate: "2026-02-10",
-      expiryDate: pbbDue,
-      warnings: [`✨ Dual-Metric + Digit Norm: NOP 18 digit dipulihkan & 'TUH TEMP0' cocok 'JATUH TEMPO' (Sim: ${simDual}).`],
-      insight: `✨ Sukses Dual-Metric Hybrid: SPPT PBB berderau terekstraksi 100%!`
-    });
-  }
-}
-
-function runSampleExtraction(sample) {
-  document.getElementById("ktp-rejection-banner")?.classList.add("hidden");
-  const loading = document.getElementById("ocr-loading");
-  const resultCard = document.getElementById("ocr-result-card");
-  loading?.classList.remove("hidden");
-  resultCard?.classList.add("hidden");
-
-  setTimeout(() => {
-    loading?.classList.add("hidden");
-    showOcrResultForm(sample, {
-      mode: currentExtractionMode,
-      confidence: sample.isFailureDemo ? 0.42 : 0.96,
-      insight: sample.insight,
-      isFailure: !!sample.isFailureDemo
-    });
-    showToast(sample.isFailureDemo ? "Demonstrasi Kegagalan Baseline ditampilkan!" : "Contoh sampel berhasil diekstraksi!");
-  }, 600);
 }
 
 function extractSimInformationClient(rawText) {
@@ -1018,30 +751,15 @@ function showOcrResultForm(data, meta = {}) {
 
   const modeBadge = document.getElementById("review-mode-badge");
   const confPill = document.getElementById("review-confidence-pill");
-  const banner = document.getElementById("hie-academic-banner");
 
   if (modeBadge) {
-    modeBadge.textContent = meta.isFailure
-      ? "Mode Baseline (Regex Gagal)"
-      : currentExtractionMode === "HYBRID"
-      ? "Ekstraksi Dual-Metric Hybrid"
-      : "Ekstraksi Baseline (Regex)";
-    modeBadge.className = meta.isFailure ? "badge badge-expired" : "badge badge-active";
+    modeBadge.textContent = "Data Dokumen Terbaca";
+    modeBadge.className = "badge badge-active";
   }
 
   if (confPill) {
     const pct = meta.confidence ? (meta.confidence * 100).toFixed(1) : "96.0";
-    confPill.textContent = `Peran Tgl Conf: ${pct}%`;
-  }
-
-  if (banner) {
-    if (meta.insight) {
-      banner.classList.remove("hidden");
-      banner.className = meta.isFailure ? "academic-insight-banner warning" : "academic-insight-banner";
-      banner.innerHTML = `<strong>Insight Evaluasi Bab IV:</strong> ${escapeHTML(meta.insight)}`;
-    } else {
-      banner.classList.add("hidden");
-    }
+    confPill.textContent = `Akurasi: ${pct}%`;
   }
 
   const warnContainer = document.getElementById("hie-warnings-container");
@@ -1131,7 +849,7 @@ async function handleSaveConfirmedDoc(e) {
           ...docData,
           raw_text: lastOcrSubmissionMeta.raw_text || JSON.stringify(docData),
           extracted_data: lastOcrSubmissionMeta.extracted_data || docData,
-          extraction_method: lastOcrSubmissionMeta.extraction_method || `OCR+${currentExtractionMode}_IE`,
+          extraction_method: lastOcrSubmissionMeta.extraction_method || `OCR+${DEFAULT_EXTRACTION_MODE}_IE`,
           date_role_confidence: lastOcrSubmissionMeta.date_role_confidence
         })
       });

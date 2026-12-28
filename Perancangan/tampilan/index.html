@@ -69,9 +69,9 @@
           </div>
         </div>
         <div class="header-right">
-          <div class="api-status-badge" id="api-status" title="Status koneksi ke backend">
+          <div class="api-status-badge" id="api-status" title="Status sinkronisasi server">
             <span class="status-dot offline"></span>
-            <span class="status-text">Cek API...</span>
+            <span class="status-text">Menghubungkan...</span>
           </div>
         </div>
       </header>
@@ -282,27 +282,6 @@
           <!-- Scan Mode View -->
           <div id="add-mode-scan" class="add-mode-container">
 
-            <!-- Showcase Mode Akademik: HYBRID vs BASELINE Toggle -->
-            <div class="academic-showcase-card">
-              <div class="showcase-header">
-                <div class="showcase-title">
-                  <span class="academic-chip">Uji Bab IV</span>
-                  <strong>Mode Ekstraksi HIE</strong>
-                </div>
-                <div class="mode-hie-switch">
-                  <button id="btn-mode-hybrid" class="hie-chip active" onclick="setExtractionMode('HYBRID')">
-                    ✨ Dual-Metric Hybrid
-                  </button>
-                  <button id="btn-mode-baseline" class="hie-chip" onclick="setExtractionMode('BASELINE')">
-                    ⚠️ Baseline (Regex)
-                  </button>
-                </div>
-              </div>
-              <p class="showcase-desc" id="hie-mode-desc">
-                Mode <strong>Dual-Metric Hybrid</strong> memadukan Levenshtein, Partial Alignment (&ge;0.75), pemilah 4 peran tanggal, dan Regex.
-              </p>
-            </div>
-
             <!-- Upload Dropzone Box -->
             <div class="scan-upload-box" id="dropzone">
               <input type="file" id="scan-file-input" accept="image/*" class="file-hidden-input">
@@ -325,43 +304,6 @@
                 </button>
               </div>
 
-              <!-- Quick Testing Sample Bar -->
-              <div class="quick-sample-section">
-                <div class="sample-label-header">
-                  <span>⚡ Contoh Sampel Uji Cepat (Bab IV):</span>
-                </div>
-                <div class="sample-buttons-grid">
-                  <button class="sample-btn" onclick="loadSampleSimNormal()">
-                    <span class="sample-icon">🚗</span>
-                    <span>SIM Bersih</span>
-                  </button>
-                  <button class="sample-btn sample-noisy" onclick="loadSampleSimNoisy()" title="Uji ketahanan derau OCR">
-                    <span class="sample-icon">🚗</span>
-                    <span>SIM Berderau</span>
-                  </button>
-                  <button class="sample-btn" onclick="loadSampleStnkNormal()">
-                    <span class="sample-icon">🏍️</span>
-                    <span>STNK Bersih</span>
-                  </button>
-                  <button class="sample-btn sample-noisy" onclick="loadSampleStnkNoisy()" title="Uji ketahanan derau OCR">
-                    <span class="sample-icon">🏍️</span>
-                    <span>STNK Berderau</span>
-                  </button>
-                  <button class="sample-btn" onclick="loadSamplePbbNormal()">
-                    <span class="sample-icon">🏠</span>
-                    <span>SPPT PBB Bersih</span>
-                  </button>
-                  <button class="sample-btn sample-noisy" onclick="loadSamplePbbNoisy()" title="Uji label terpotong & NOP berderau">
-                    <span class="sample-icon">🏠</span>
-                    <span>PBB Berderau</span>
-                  </button>
-                  <button class="sample-btn" style="grid-column: span 2;" onclick="loadSampleKtpReject()" title="Simulasi penolakan dokumen berlaku seumur hidup">
-                    <span class="sample-icon">🪪</span>
-                    <span>Uji KTP-el (Penolakan Seumur Hidup)</span>
-                  </button>
-                </div>
-              </div>
-
               <div id="selected-file-info" class="selected-file-name hidden"></div>
             </div>
 
@@ -373,27 +315,27 @@
               <div class="pipeline-steps">
                 <div class="step-item active" id="step-sharp">
                   <div class="step-circle">1</div>
-                  <span>Sharp 2400px+30px</span>
+                  <span>Optimasi Citra</span>
                 </div>
                 <div class="step-line active"></div>
                 <div class="step-item active" id="step-tesseract">
                   <div class="step-circle">2</div>
-                  <span>Multi-PSM OCR</span>
+                  <span>Baca Teks</span>
                 </div>
                 <div class="step-line active"></div>
                 <div class="step-item active" id="step-classify">
                   <div class="step-circle">3</div>
-                  <span>4 Peran Tanggal</span>
+                  <span>Cek Tanggal</span>
                 </div>
                 <div class="step-line active"></div>
                 <div class="step-item active" id="step-hie">
                   <div class="step-circle">4</div>
-                  <span>Dual-Metric HIE</span>
+                  <span>Ekstraksi</span>
                 </div>
               </div>
               <div class="spinner-modern"></div>
-              <div class="progress-text">Memproses Pipeline Ekstraksi Cerdas...</div>
-              <div class="progress-sub" id="ocr-loading-sub">Sharp (Border Padding 30px) &amp; Tesseract Multi-PSM sedang berjalan</div>
+              <div class="progress-text">Memproses Dokumen Anda...</div>
+              <div class="progress-sub" id="ocr-loading-sub">Sedang membaca dan menyusun informasi dokumen secara otomatis</div>
             </div>
 
             <!-- OCR & HIE Review Card -->
@@ -401,16 +343,13 @@
               <div class="review-header">
                 <div>
                   <div class="review-badge-row">
-                    <span class="badge badge-success" id="review-mode-badge">Ekstraksi Dual-Metric HIE Selesai</span>
-                    <span class="confidence-pill" id="review-confidence-pill">Confidence: 98.5%</span>
+                    <span class="badge badge-success" id="review-mode-badge">Data Dokumen Terbaca</span>
+                    <span class="confidence-pill" id="review-confidence-pill">Akurasi: 98.5%</span>
                   </div>
-                  <h4 class="review-title">Hasil Prediksi &amp; Ekstraksi Dokumen</h4>
+                  <h4 class="review-title">Hasil Pembacaan Dokumen</h4>
                 </div>
                 <button class="btn-icon-close" onclick="resetScanBox()">&times;</button>
               </div>
-
-              <!-- Academic Comparison Insight Banner -->
-              <div id="hie-academic-banner" class="academic-insight-banner"></div>
 
               <!-- Warning List if any -->
               <div id="hie-warnings-container" class="hie-warnings hidden"></div>

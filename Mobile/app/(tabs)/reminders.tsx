@@ -5,7 +5,6 @@ import { ReminderCard } from "@/components/reminders/ReminderCard";
 import { CategoryFilter } from "@/components/ui/CategoryFilter";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ScreenContainer } from "@/components/ui/ScreenContainer";
-import { SecondaryButton } from "@/components/ui/SecondaryButton";
 import Colors from "@/constants/Colors";
 import { useAppData } from "@/context/AppDataContext";
 
@@ -19,7 +18,6 @@ export default function RemindersScreen() {
     scheduledNotificationCount,
     refreshAll,
     markDueRemindersSent,
-    sendTestNotification,
   } = useAppData();
   const [filter, setFilter] = useState<(typeof filters)[number]>("Semua");
   const [refreshing, setRefreshing] = useState(false);
@@ -58,11 +56,6 @@ export default function RemindersScreen() {
     }
   };
 
-  const handleTestNotif = async () => {
-    const res = await sendTestNotification();
-    Alert.alert("Notifikasi Pengingat", res.detail);
-  };
-
   return (
     <ScreenContainer refreshing={refreshing} onRefresh={onRefresh}>
       <Text style={styles.title}>Jadwal Pengingat</Text>
@@ -87,13 +80,6 @@ export default function RemindersScreen() {
         value={filter}
         onChange={(value) => setFilter(value as (typeof filters)[number])}
       />
-
-      <View style={styles.testNotifWrap}>
-        <SecondaryButton
-          title="Uji Notifikasi Perangkat Sekarang"
-          onPress={handleTestNotif}
-        />
-      </View>
 
       <View style={styles.list}>
         {!remindersEnabled ? (
@@ -155,6 +141,5 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
   },
   syncChipText: { color: Colors.primary, fontSize: 11, fontWeight: "700" },
-  testNotifWrap: { marginTop: 12 },
   list: { marginTop: 14 },
 });

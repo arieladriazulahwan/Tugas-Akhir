@@ -1,6 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useState } from "react";
 import {
   Alert,
   Platform,
@@ -10,56 +9,29 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { FormField } from "@/components/ui/FormField";
 import { ScreenContainer } from "@/components/ui/ScreenContainer";
-import { SecondaryButton } from "@/components/ui/SecondaryButton";
 import Colors from "@/constants/Colors";
 import { useAppData } from "@/context/AppDataContext";
 import { ensureNotificationPermissions } from "@/services/notifications";
-import type { ExtractionMode } from "@/types/document";
 
 export default function ProfileScreen() {
   const router = useRouter();
   const {
     user,
     isOfflineDemo,
-    apiBaseUrl,
-    isBackendReachable,
     scheduledNotificationCount,
     remindersEnabled,
     setRemindersEnabled,
     compactView,
     setCompactView,
-    extractionMode,
-    setExtractionMode,
-    updateApiBaseUrl,
-    sendTestNotification,
     signOut,
   } = useAppData();
-
-  const [urlDraft, setUrlDraft] = useState(apiBaseUrl);
-  const [urlFeedback, setUrlFeedback] = useState("");
 
   const handleToggleReminders = async (val: boolean) => {
     if (val) {
       await ensureNotificationPermissions();
     }
     setRemindersEnabled(val);
-  };
-
-  const handleSaveServerUrl = async () => {
-    setUrlFeedback("Menguji koneksi server...");
-    const ok = await updateApiBaseUrl(urlDraft);
-    setUrlFeedback(
-      ok
-        ? "✅ Server backend terhubung!"
-        : "⚠️ Server backend tidak terjangkau dari URL ini."
-    );
-  };
-
-  const handleTestNotification = async () => {
-    const res = await sendTestNotification();
-    Alert.alert("Uji Notifikasi", res.detail);
   };
 
   const handleLogout = () => {
@@ -86,7 +58,7 @@ export default function ProfileScreen() {
     <ScreenContainer>
       <Text style={styles.title}>Profil & Pengaturan</Text>
       <Text style={styles.subtitle}>
-        Pengaturan akun, koneksi backend REST API, dan preferensi PindaiMasa.
+        Pengaturan akun, notifikasi pengingat, dan preferensi PindaiMasa.
       </Text>
 
       <View style={styles.profileCard}>
@@ -108,8 +80,8 @@ export default function ProfileScreen() {
             ]}
           >
             {isOfflineDemo
-              ? "Mode Demo Lokal (Offline)"
-              : "Terotentikasi JWT Aman (SecureStore)"}
+              ? "Mode Demo Lokal"
+              : "Akun Terverifikasi"}
           </Text>
         </View>
       </View>
@@ -129,64 +101,6 @@ export default function ProfileScreen() {
         value={compactView}
         onValueChange={setCompactView}
       />
-
-      <View style={styles.testNotifBox}>
-        <SecondaryButton
-          title="Kirim Notifikasi Uji Coba (2 Detik)"
-          onPress={handleTestNotification}
-        />
-      </View>
-
-      <Text style={styles.sectionTitle}>Mode Ekstraksi HIE (Penelitian)</Text>
-      <View style={styles.modeGrid}>
-        {(["HYBRID", "BASELINE_NORM", "BASELINE"] as ExtractionMode[]).map(
-          (mode) => {
-            const active = extractionMode === mode;
-            const title =
-              mode === "HYBRID"
-                ? "Hybrid (Levenshtein + Regex)"
-                : mode === "BASELINE_NORM"
-                ? "Baseline + Normalisasi Digit"
-                : "Baseline (Regex Murni)";
-            return (
-              <TouchableOpacity
-                key={mode}
-                onPress={() => setExtractionMode(mode)}
-                style={[styles.modeCard, active && styles.modeCardActive]}
-              >
-                <Ionicons
-                  name={active ? "radio-button-on" : "radio-button-off"}
-                  size={18}
-                  color={Colors.primary}
-                />
-                <Text style={styles.modeCardText}>{title}</Text>
-              </TouchableOpacity>
-            );
-          }
-        )}
-      </View>
-
-      <Text style={styles.sectionTitle}>Konfigurasi Server Backend</Text>
-      <View style={styles.serverCard}>
-        <Text style={styles.serverStatus}>
-          Status:{" "}
-          {isBackendReachable ? "Terhubung ke Server" : "Tidak Terhubung / Offline"}
-        </Text>
-        <FormField
-          label="URL API Backend"
-          value={urlDraft}
-          onChangeText={setUrlDraft}
-          placeholder="http://192.168.1.10:4000/api"
-          autoCapitalize="none"
-        />
-        {urlFeedback ? <Text style={styles.feedback}>{urlFeedback}</Text> : null}
-        <View style={styles.serverBtnWrap}>
-          <SecondaryButton
-            title="Simpan & Uji Koneksi"
-            onPress={handleSaveServerUrl}
-          />
-        </View>
-      </View>
 
       <Text style={styles.sectionTitle}>Informasi & Panduan</Text>
       <TouchableOpacity
@@ -327,38 +241,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 16,
   },
-  testNotifBox: { marginTop: 4 },
-  modeGrid: { gap: 8 },
-  modeCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    padding: 12,
-    borderRadius: 13,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surface,
-  },
-  modeCardActive: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.primaryLight,
-  },
-  modeCardText: { color: Colors.text, fontSize: 13, fontWeight: "600" },
-  serverCard: {
-    padding: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surface,
-  },
-  serverStatus: { color: Colors.text, fontSize: 12, fontWeight: "700" },
-  feedback: {
-    marginTop: 8,
-    color: Colors.primaryDark,
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  serverBtnWrap: { marginTop: 12 },
   guideLinkCard: {
     flexDirection: "row",
     alignItems: "center",

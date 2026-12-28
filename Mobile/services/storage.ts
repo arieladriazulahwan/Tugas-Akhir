@@ -1,11 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
-import type {
-  DocumentRecord,
-  ExtractionMode,
-  UserProfile,
-} from "@/types/document";
+import type { DocumentRecord, UserProfile } from "@/types/document";
 
 const TOKEN_KEY = "pindaimasa_jwt_token";
 const USER_KEY = "pindaimasa_user_profile";
@@ -17,7 +13,6 @@ const CACHED_DOCS_KEY = "pindaimasa_cached_docs";
 export type AppPreferences = {
   remindersEnabled: boolean;
   compactView: boolean;
-  extractionMode: ExtractionMode;
 };
 
 async function setSecureItem(key: string, value: string): Promise<void> {
@@ -81,6 +76,8 @@ export async function clearAuthSession(): Promise<void> {
 }
 
 export function getDefaultApiBaseUrl(): string {
+  const envUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, "");
+  if (envUrl) return envUrl;
   if (Platform.OS === "android") {
     return "http://10.0.2.2:4000/api";
   }
@@ -106,7 +103,6 @@ export async function loadPreferences(): Promise<AppPreferences> {
     return {
       remindersEnabled: true,
       compactView: false,
-      extractionMode: "HYBRID",
     };
   }
   try {
@@ -114,13 +110,11 @@ export async function loadPreferences(): Promise<AppPreferences> {
     return {
       remindersEnabled: parsed.remindersEnabled ?? true,
       compactView: parsed.compactView ?? false,
-      extractionMode: parsed.extractionMode ?? "HYBRID",
     };
   } catch {
     return {
       remindersEnabled: true,
       compactView: false,
-      extractionMode: "HYBRID",
     };
   }
 }
