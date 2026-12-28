@@ -26,6 +26,7 @@ from typing import Any
 
 import cv2
 import numpy as np
+from PIL import Image
 
 
 def normalize_gt_text(text: str) -> str:
@@ -255,7 +256,7 @@ def build_tesstrain_lines(
                     normalize_contrast=norm_contrast,
                     tilt_deg=tilt_deg,
                 )
-                cv2.imwrite(str(out_png), patch)
+                Image.fromarray(patch).save(out_png, format="PNG", dpi=(300, 300))
                 with open(out_gt, "w", encoding="utf-8", newline="\n") as gf:
                     gf.write(gt_clean + "\n")
 
