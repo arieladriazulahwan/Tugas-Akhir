@@ -109,7 +109,7 @@ export default function OcrReviewScreen() {
   if (!payload) {
     return (
       <ScreenContainer contentStyle={styles.container}>
-        <AppHeader title="Review Hasil OCR" />
+        <AppHeader title="Periksa Data Dokumen" />
         <Text style={styles.emptyText}>
           Tidak ada hasil pemindaian yang sedang ditinjau. Silakan pindai gambar
           dokumen terlebih dahulu.
@@ -126,10 +126,6 @@ export default function OcrReviewScreen() {
   const warnings: string[] = Array.isArray(payload.extractedData?.warnings)
     ? payload.extractedData.warnings
     : [];
-
-  const confidencePct = classification
-    ? `${Math.round(classification.confidence_score * 100)}%`
-    : "-";
 
   const dateRoleConf =
     dateRoleCls?.overall_confidence ?? classification?.confidence_score ?? null;
@@ -199,7 +195,7 @@ export default function OcrReviewScreen() {
       });
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : "Gagal menyimpan konfirmasi OCR.";
+        err instanceof Error ? err.message : "Gagal menyimpan data dokumen.";
       setError(msg);
       Alert.alert("Gagal Menyimpan", msg);
     } finally {
@@ -210,8 +206,8 @@ export default function OcrReviewScreen() {
   return (
     <ScreenContainer contentStyle={styles.container}>
       <AppHeader
-        title="Konfirmasi Hasil OCR"
-        subtitle="Verifikasi hasil pembacaan OCR & Levenshtein Distance sebelum disimpan."
+        title="Konfirmasi Data Dokumen"
+        subtitle="Periksa dan lengkapi data yang terbaca sebelum disimpan."
       />
 
       {session?.imageUri ? (
@@ -232,21 +228,21 @@ export default function OcrReviewScreen() {
       >
         <View style={styles.classHeader}>
           <Text style={styles.classTitle}>
-            Klasifikasi: {classification?.predicted_type ?? category}
+            Jenis Dokumen: {classification?.predicted_type ?? category}
           </Text>
           <View style={styles.confBadge}>
             <Text style={styles.confText}>
-              Dokumen {confidencePct} · Peran Tanggal {dateRoleConfPct}
+              Kecocokan data {dateRoleConfPct}
             </Text>
           </View>
         </View>
         <Text style={styles.classSub}>
-          Diekstraksi melalui OCR (Sharp + Tesseract) &amp; Hybrid Levenshtein Distance.
+          Periksa kembali rincian dan tanggal di bawah sebelum disimpan.
         </Text>
         {needsHitlDateCheck ? (
           <Text style={styles.warnNeedManual}>
-            Keyakinan di bawah 70%. Harap periksa kategori dokumen dan tanggal
-            jatuh tempo di bawah sebelum menyimpan.
+            Sebagian data perlu diperiksa ulang. Pastikan jenis dokumen dan
+            tanggal jatuh tempo sudah sesuai sebelum menyimpan.
           </Text>
         ) : null}
       </View>
@@ -268,8 +264,8 @@ export default function OcrReviewScreen() {
       >
         <Text style={styles.rawToggleText}>
           {showRawText
-            ? "Sembunyikan Teks Mentah OCR"
-            : "Lihat Teks Mentah Hasil OCR"}
+            ? "Sembunyikan Teks Terbaca"
+            : "Lihat Teks Hasil Pembacaan"}
         </Text>
         <Ionicons
           name={showRawText ? "chevron-up" : "chevron-down"}
@@ -371,7 +367,7 @@ export default function OcrReviewScreen() {
         />
 
         <FormField
-          label="Detail Hasil Ekstraksi & Catatan"
+          label="Catatan & Rincian Tambahan"
           value={notes}
           onChangeText={setNotes}
           multiline

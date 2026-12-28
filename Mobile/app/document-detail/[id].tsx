@@ -332,7 +332,7 @@ export default function DocumentDetailScreen() {
               value={formatDate(doc.expiresAt)}
             />
           )}
-          <InfoRow label="Catatan / Ekstraksi" value={doc.notes || "-"} />
+          <InfoRow label="Catatan" value={doc.notes || "-"} />
         </View>
       )}
 
@@ -346,7 +346,7 @@ export default function DocumentDetailScreen() {
       ) : null}
 
       <Text style={styles.section}>
-        Jadwal Event Reminder ({docReminders.length})
+        Jadwal Pengingat ({docReminders.length})
       </Text>
       {docReminders.length === 0 ? (
         <View style={styles.reminderEmpty}>

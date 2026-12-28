@@ -84,7 +84,7 @@ export default function DashboardScreen() {
                   isOfflineDemo ? styles.modeDemoText : styles.modeLiveText,
                 ]}
               >
-                {isOfflineDemo ? "Mode Demo Lokal" : "Terhubung API"}
+                {isOfflineDemo ? "Mode Demo Lokal" : "Terhubung"}
               </Text>
             </View>
           </View>
@@ -123,12 +123,12 @@ export default function DashboardScreen() {
 
       <View style={styles.hero}>
         <View style={styles.heroCopy}>
-          <Text style={styles.eyebrow}>OCR + HIE LEVENSHTEIN</Text>
+          <Text style={styles.eyebrow}>KELOLA DOKUMEN PENTING</Text>
           <Text style={styles.heroTitle}>
             Pindai & Pantau{"\n"}Masa Berlaku.
           </Text>
           <Text style={styles.heroSubtitle}>
-            Klasifikasi otomatis, ekstraksi cerdas, dan pengingat siklus penuh.
+            Catat data dokumen secara praktis dengan pengingat jatuh tempo tepat waktu.
           </Text>
         </View>
         <Ionicons name="documents-outline" size={46} color="#C7E8DE" />
@@ -140,7 +140,7 @@ export default function DashboardScreen() {
             style={styles.heroButtonPrimary}
           >
             <Ionicons name="scan-outline" size={18} color={Colors.primary} />
-            <Text style={styles.heroButtonPrimaryText}>Pindai OCR</Text>
+            <Text style={styles.heroButtonPrimaryText}>Pindai Dokumen</Text>
           </TouchableOpacity>
           <TouchableOpacity
             accessibilityRole="button"
@@ -271,7 +271,7 @@ export default function DashboardScreen() {
       </View>
 
       <Text style={styles.footer}>
-        PindaiMasa · Pengelolaan Dokumen & Event Reminder
+        PindaiMasa · Pengelola Masa Berlaku Dokumen
       </Text>
     </ScreenContainer>
   );

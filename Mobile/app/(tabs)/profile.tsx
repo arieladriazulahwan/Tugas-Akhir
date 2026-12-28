@@ -114,25 +114,6 @@ export default function ProfileScreen() {
         <Ionicons name="chevron-forward" size={18} color={Colors.muted} />
       </TouchableOpacity>
 
-      <View style={styles.methodBox}>
-        <View style={styles.methodRow}>
-          <Ionicons
-            name="analytics-outline"
-            size={18}
-            color={Colors.primary}
-          />
-          <Text style={styles.methodTitle}>
-            Teknologi: OCR + Levenshtein Distance
-          </Text>
-        </View>
-        <Text style={styles.methodBody}>
-          Sistem menggabungkan prapemrosesan citra Sharp, pengenalan karakter
-          Tesseract OCR (ind+eng), pemilah peran tanggal 4 kelas, dan
-          pencocokan label Dual-Metric Levenshtein Distance (τs = 0,75) serta
-          Regular Expression untuk ekstraksi informasi SIM, STNK, dan SPPT PBB.
-        </Text>
-      </View>
-
       <View style={styles.privacy}>
         <Ionicons
           name="shield-checkmark-outline"
@@ -140,8 +121,8 @@ export default function ProfileScreen() {
           color={Colors.primary}
         />
         <Text style={styles.privacyText}>
-          Keamanan & Privasi: Citra pindai dihapus langsung di server (unlink)
-          setelah OCR selesai dan token disimpan terenkripsi.
+          Keamanan & Privasi: Foto pindai langsung dihapus di server setelah
+          dibaca dan sesi akun disimpan terenkripsi.
         </Text>
       </View>
 
@@ -275,30 +256,6 @@ const styles = StyleSheet.create({
     color: Colors.text,
     fontSize: 13,
     fontWeight: "700",
-  },
-  methodBox: {
-    padding: 14,
-    marginTop: 11,
-    borderRadius: 14,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  methodRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 6,
-  },
-  methodTitle: {
-    color: Colors.text,
-    fontSize: 13,
-    fontWeight: "700",
-  },
-  methodBody: {
-    color: Colors.muted,
-    fontSize: 12,
-    lineHeight: 18,
   },
   privacy: {
     flexDirection: "row",

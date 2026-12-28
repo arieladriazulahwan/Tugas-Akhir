@@ -696,7 +696,7 @@ async function processSelectedImage(file) {
         showOcrResultForm(extracted, {
           confidence: drCls?.overall_confidence ?? cls?.confidence_score ?? 0.95
         });
-        showToast("Gambar berhasil dipindai!");
+        showToast("Foto dokumen berhasil dibaca!");
         return;
       }
     } catch (err) {
@@ -753,13 +753,13 @@ function showOcrResultForm(data, meta = {}) {
   const confPill = document.getElementById("review-confidence-pill");
 
   if (modeBadge) {
-    modeBadge.textContent = "Ekstraksi OCR + Levenshtein HIE";
+    modeBadge.textContent = "Data Terbaca";
     modeBadge.className = "badge badge-active";
   }
 
   if (confPill) {
     const pct = meta.confidence ? (meta.confidence * 100).toFixed(1) : "96.0";
-    confPill.textContent = `Akurasi: ${pct}%`;
+    confPill.textContent = `Kecocokan: ${pct}%`;
   }
 
   const warnContainer = document.getElementById("hie-warnings-container");
@@ -855,7 +855,7 @@ async function handleSaveConfirmedDoc(e) {
       });
       const resJson = await response.json();
       if (resJson.success) {
-        showToast("Hasil OCR dikonfirmasi dan disimpan ke database!");
+        showToast("Data dokumen berhasil disimpan!");
         await loadDocuments();
         renderAllViews();
         resetScanBox();
@@ -1022,7 +1022,7 @@ async function openDocDetail(id) {
       </div>
 
       <div class="version-history-box">
-        <div class="version-history-title">Riwayat Pembaruan (Audit Trail):</div>
+        <div class="version-history-title">Riwayat Pembaruan:</div>
         ${versions.length === 0 ? '<div style="font-size: 0.74rem; color: #94a3b8;">Belum ada riwayat perubahan nomor atau masa berlaku.</div>' : ''}
         ${versions.map(v => `
           <div style="font-size: 0.73rem; padding: 4px 0; border-bottom: 1px dashed #e2e8f0;">
@@ -1033,7 +1033,7 @@ async function openDocDetail(id) {
       </div>
 
       <div class="version-history-box">
-        <div class="version-history-title">Jadwal Event Reminder Terkait (${relatedReminders.length}):</div>
+        <div class="version-history-title">Jadwal Pengingat Terkait (${relatedReminders.length}):</div>
         ${relatedReminders.length === 0 ? '<div style="font-size: 0.74rem; color: #94a3b8;">Belum ada jadwal pengingat.</div>' : ''}
         ${relatedReminders.slice(0, 8).map(r => `
           <div style="display: flex; justify-content: space-between; font-size: 0.74rem; padding: 3px 0; border-bottom: 1px dashed #e2e8f0;">

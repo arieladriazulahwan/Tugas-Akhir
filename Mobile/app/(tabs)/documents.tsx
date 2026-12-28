@@ -120,7 +120,7 @@ export default function DocumentsScreen() {
               ? "Coba ubah kata pencarian atau filter."
               : "Mulai dengan memindai foto atau mengisi formulir manual."
           }
-          actionTitle="Pindai Dokumen (OCR)"
+          actionTitle="Pindai Dokumen"
           onAction={() => router.push("/scan")}
         />
       )}
@@ -128,7 +128,7 @@ export default function DocumentsScreen() {
       <View style={styles.actionRow}>
         <View style={styles.actionHalf}>
           <PrimaryButton
-            title="Pindai OCR"
+            title="Pindai Dokumen"
             onPress={() => router.push("/scan")}
           />
         </View>
