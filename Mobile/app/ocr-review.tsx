@@ -211,7 +211,7 @@ export default function OcrReviewScreen() {
     <ScreenContainer contentStyle={styles.container}>
       <AppHeader
         title="Konfirmasi Hasil OCR"
-        subtitle="Verifikasi & koreksi (human-in-the-loop) sebelum disimpan."
+        subtitle="Verifikasi hasil pembacaan OCR & Levenshtein Distance sebelum disimpan."
       />
 
       {session?.imageUri ? (
@@ -241,7 +241,7 @@ export default function OcrReviewScreen() {
           </View>
         </View>
         <Text style={styles.classSub}>
-          Periksa kembali data dan tanggal hasil pembacaan sebelum disimpan.
+          Diekstraksi melalui OCR (Sharp + Tesseract) &amp; Hybrid Levenshtein Distance.
         </Text>
         {needsHitlDateCheck ? (
           <Text style={styles.warnNeedManual}>
@@ -268,8 +268,8 @@ export default function OcrReviewScreen() {
       >
         <Text style={styles.rawToggleText}>
           {showRawText
-            ? "Sembunyikan Teks Hasil Pembacaan"
-            : "Lihat Teks Hasil Pembacaan Dokumen"}
+            ? "Sembunyikan Teks Mentah OCR"
+            : "Lihat Teks Mentah Hasil OCR"}
         </Text>
         <Ionicons
           name={showRawText ? "chevron-up" : "chevron-down"}

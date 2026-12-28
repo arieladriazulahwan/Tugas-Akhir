@@ -753,7 +753,7 @@ function showOcrResultForm(data, meta = {}) {
   const confPill = document.getElementById("review-confidence-pill");
 
   if (modeBadge) {
-    modeBadge.textContent = "Data Dokumen Terbaca";
+    modeBadge.textContent = "Ekstraksi OCR + Levenshtein HIE";
     modeBadge.className = "badge badge-active";
   }
 

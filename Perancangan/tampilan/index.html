@@ -282,6 +282,19 @@
           <!-- Scan Mode View -->
           <div id="add-mode-scan" class="add-mode-container">
 
+            <!-- Penjelasan Metodologi Sistem (Read-Only) -->
+            <div class="academic-showcase-card">
+              <div class="showcase-header">
+                <div class="showcase-title">
+                  <span class="academic-chip">Metode Sistem</span>
+                  <strong>OCR + Dual-Metric Levenshtein Distance</strong>
+                </div>
+              </div>
+              <p class="showcase-desc">
+                Citra diproses otomatis menggunakan prapemrosesan <strong>Sharp</strong>, pembacaan teks <strong>Tesseract OCR</strong>, klasifikasi 4 peran tanggal, serta ekstraksi hibrida berbasis <strong>Levenshtein Distance (&ge;0,75) &amp; Regex</strong>.
+              </p>
+            </div>
+
             <!-- Upload Dropzone Box -->
             <div class="scan-upload-box" id="dropzone">
               <input type="file" id="scan-file-input" accept="image/*" class="file-hidden-input">
@@ -315,27 +328,27 @@
               <div class="pipeline-steps">
                 <div class="step-item active" id="step-sharp">
                   <div class="step-circle">1</div>
-                  <span>Optimasi Citra</span>
+                  <span>Sharp Preprocess</span>
                 </div>
                 <div class="step-line active"></div>
                 <div class="step-item active" id="step-tesseract">
                   <div class="step-circle">2</div>
-                  <span>Baca Teks</span>
+                  <span>Tesseract OCR</span>
                 </div>
                 <div class="step-line active"></div>
                 <div class="step-item active" id="step-classify">
                   <div class="step-circle">3</div>
-                  <span>Cek Tanggal</span>
+                  <span>Peran Tanggal</span>
                 </div>
                 <div class="step-line active"></div>
                 <div class="step-item active" id="step-hie">
                   <div class="step-circle">4</div>
-                  <span>Ekstraksi</span>
+                  <span>Levenshtein HIE</span>
                 </div>
               </div>
               <div class="spinner-modern"></div>
-              <div class="progress-text">Memproses Dokumen Anda...</div>
-              <div class="progress-sub" id="ocr-loading-sub">Sedang membaca dan menyusun informasi dokumen secara otomatis</div>
+              <div class="progress-text">Memproses Dokumen (OCR + Levenshtein)...</div>
+              <div class="progress-sub" id="ocr-loading-sub">Mengenali teks OCR, peran tanggal, dan pencocokan Levenshtein Distance</div>
             </div>
 
             <!-- OCR & HIE Review Card -->
@@ -343,10 +356,10 @@
               <div class="review-header">
                 <div>
                   <div class="review-badge-row">
-                    <span class="badge badge-success" id="review-mode-badge">Data Dokumen Terbaca</span>
+                    <span class="badge badge-success" id="review-mode-badge">OCR + Levenshtein HIE Selesai</span>
                     <span class="confidence-pill" id="review-confidence-pill">Akurasi: 98.5%</span>
                   </div>
-                  <h4 class="review-title">Hasil Pembacaan Dokumen</h4>
+                  <h4 class="review-title">Hasil Pembacaan OCR &amp; Levenshtein</h4>
                 </div>
                 <button class="btn-icon-close" onclick="resetScanBox()">&times;</button>
               </div>

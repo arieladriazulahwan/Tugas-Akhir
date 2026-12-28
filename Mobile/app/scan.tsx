@@ -165,9 +165,23 @@ export default function ScanScreen() {
   return (
     <ScreenContainer contentStyle={styles.container}>
       <AppHeader
-        title="Pindai Dokumen"
-        subtitle="Ambil foto atau unggah gambar SIM, STNK, atau SPPT PBB untuk ekstraksi otomatis."
+        title="Pindai Dokumen (OCR)"
+        subtitle="Pembacaan dokumen otomatis dengan OCR & Hybrid Levenshtein Distance."
       />
+
+      <View style={styles.methodInfoCard}>
+        <View style={styles.methodHeader}>
+          <Ionicons name="sparkles-outline" size={16} color={Colors.primary} />
+          <Text style={styles.methodTitle}>
+            Metode: OCR + Dual-Metric Levenshtein Distance
+          </Text>
+        </View>
+        <Text style={styles.methodDesc}>
+          Gambar diproses otomatis melalui prapemrosesan citra, pembacaan
+          Tesseract OCR, klasifikasi peran tanggal, dan pencocokan label
+          Levenshtein Distance serta Regex untuk mengenali tanggal berlaku.
+        </Text>
+      </View>
 
       <Text style={styles.sectionTitle}>1. Kategori Dokumen</Text>
       <View style={styles.hintGrid}>
@@ -261,6 +275,30 @@ export default function ScanScreen() {
 
 const styles = StyleSheet.create({
   container: { maxWidth: FORM_MAX_WIDTH },
+  methodInfoCard: {
+    padding: 13,
+    marginBottom: 14,
+    borderRadius: 14,
+    backgroundColor: Colors.primaryLight,
+    borderWidth: 1,
+    borderColor: "#B7DFD3",
+  },
+  methodHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 5,
+  },
+  methodTitle: {
+    color: Colors.primaryDark,
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  methodDesc: {
+    color: "#225347",
+    fontSize: 11,
+    lineHeight: 16,
+  },
   sectionTitle: {
     marginTop: 6,
     marginBottom: 10,

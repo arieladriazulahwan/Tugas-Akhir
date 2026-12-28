@@ -58,8 +58,8 @@ export default function LoginScreen() {
         </View>
         <Text style={styles.brand}>PindaiMasa</Text>
         <Text style={styles.tagline}>
-          Kelola masa berlaku SIM, STNK, dan SPPT PBB secara otomatis &amp;
-          terjadwal.
+          Kelola masa berlaku SIM, STNK, dan SPPT PBB secara otomatis dengan
+          OCR &amp; Levenshtein Distance (Event Reminder ≤ 1 Tahun).
         </Text>
       </View>
 
