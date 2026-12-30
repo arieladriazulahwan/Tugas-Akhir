@@ -136,7 +136,6 @@ export async function runMigration() {
 
     // 8. Pastikan kolom new_expiry_date pada tabel document_versions dapat bernilai NULL
     console.log("[MIGRASI] 8. Mengatur kolom 'new_expiry_date' pada document_versions menjadi nullable...");
-    console.log("[MIGRASI] 7. Mengatur kolom 'new_expiry_date' pada document_versions menjadi nullable...");
     await conn.execute(`
       ALTER TABLE document_versions
       MODIFY COLUMN new_expiry_date DATE NULL

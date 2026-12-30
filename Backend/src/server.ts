@@ -3,6 +3,7 @@ import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import { pool } from "./db";
+import { runMigration } from "./migrate";
 import authRoutes from "./routes/auth.routes";
 import documentRoutes from "./routes/document.routes";
 import reminderRoutes from "./routes/reminder.routes";
@@ -47,6 +48,16 @@ app.use("/api/reminders", reminderRoutes);
 const PORT = Number(process.env.PORT ?? 4000);
 const HOST = process.env.HOST ?? "0.0.0.0";
 
-app.listen(PORT, HOST, () => {
-  console.log(`Backend berjalan di http://${HOST}:${PORT}`);
-});
+async function startServer() {
+  try {
+    await runMigration();
+  } catch (error) {
+    console.error("[BOOT] Peringatan saat sinkronisasi skema database:", error);
+  }
+
+  app.listen(PORT, HOST, () => {
+    console.log(`Backend berjalan di http://${HOST}:${PORT}`);
+  });
+}
+
+void startServer();
