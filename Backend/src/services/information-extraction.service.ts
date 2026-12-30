@@ -598,9 +598,17 @@ export function extractSimInformation(
   const lines = normalizedText.split("\n");
   const dateRoles = classifyDateRoles(normalizedText, "SIM");
 
+  // Fokuskan pencarian field bernomor (1..6) setelah header/nomor SIM agar noise latar belakang (mis. keyboard) tidak ikut tertangkap
+  const simAnchorIdx = lines.findIndex((line) =>
+    /(?:SURAT\s+IZIN\s+MENGEMUDI|DRIVING\s+LICEN[CS]E|\b\d{4}-\d{4}-\d{6}\b)/i.test(
+      line
+    )
+  );
+  const simLines = simAnchorIdx >= 0 ? lines.slice(simAnchorIdx) : lines;
+
   // 1. Nama pemilik
   let fullName: string | null = null;
-  const nameLine = lines.find((line) => /^\s*1\s*[.)]\s*/.test(line));
+  const nameLine = simLines.find((line) => /^\s*1\s*[.)]\s*[A-Za-z]{2,}/.test(line)) ?? simLines.find((line) => /^\s*1\s*[.)]\s*/.test(line));
   if (nameLine) {
     fullName = nameLine.replace(/^\s*1\s*[.)]\s*/, "").trim() || null;
   } else if (mode === "HYBRID") {
@@ -609,7 +617,10 @@ export function extractSimInformation(
   }
 
   // 2. Tempat dan tanggal lahir
-  let birthLine = lines.find((line) => /^\s*2\s*[.)]\s*/.test(line)) ?? null;
+  let birthLine =
+    simLines.find((line) => /^\s*2\s*[.)]\s*/.test(line) && Boolean(findDate(line, mode))) ??
+    simLines.find((line) => /^\s*2\s*[.)]\s*/.test(line)) ??
+    null;
   let birthValue = birthLine ? birthLine.replace(/^\s*2\s*[.)]\s*/, "") : null;
 
   if (!birthValue && mode === "HYBRID") {
@@ -628,7 +639,7 @@ export function extractSimInformation(
     dateOfBirth = findDate(birthValue, mode);
 
     const dateMatch = birthValue.match(
-      /\b[0-9OIlSBGZ]{1,2}[./-][0-9OIlSBGZ]{1,2}[./-][0-9OIlSBGZ]{4}\b/i
+      /\b[0-9OIlSBGZ]{1,2}[ \t]*[./-][ \t]*[0-9OIlSBGZ]{1,2}[ \t]*[./-][ \t]*[0-9OIlSBGZ]{4}\b/i
     );
     if (dateMatch && dateMatch.index !== undefined) {
       placeOfBirth =
@@ -674,9 +685,10 @@ export function extractSimInformation(
   }
 
   if (!expiryDate && mode === "HYBRID") {
-    for (let i = lines.length - 1; i >= 0; i--) {
-      const candidateDate = findDate(lines[i], mode);
-      if (candidateDate && candidateDate !== dateOfBirth) {
+    for (let i = simLines.length - 1; i >= 0; i--) {
+      if (/^\s*2\s*[.)]|\bLAHIR\b/i.test(simLines[i])) continue;
+      const candidateDate = findDate(simLines[i], mode);
+      if (candidateDate && candidateDate !== dateOfBirth && candidateDate >= "2020-01-01") {
         expiryDate = candidateDate;
         warnings.push(
           "Tanggal masa berlaku dideteksi tanpa label eksplisit. Harap pastikan kembali kebenaran tanggal."

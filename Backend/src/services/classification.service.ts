@@ -360,6 +360,15 @@ export function classifyDateRoles(
         scores.STNK_PKB_ANNUAL += 5;
       } else if (isSkpdSheet && /BERLAKU\s*SAMPAI/i.test(contextWithPrev)) {
         scores.STNK_PKB_ANNUAL += 12;
+      } else if (
+        inferredDocType === "STNK" &&
+        !isSkpdSheet &&
+        scores.NON_EXPIRY_DATE === 0 &&
+        !/PKB\s+TERAKHIR|DITETAPKAN/i.test(contextWithPrev) &&
+        (/\b[8B]ERLAKU\b|\bEXP[I1]RE?\b/i.test(contextWithPrev) ||
+          isoDate >= `${new Date().getUTCFullYear() + 1}-01-01`)
+      ) {
+        scores.FIVE_YEAR_EXPIRY = Math.max(scores.FIVE_YEAR_EXPIRY, 7);
       } else if (inferredDocType === "SIM" && scores.FIVE_YEAR_EXPIRY > 0) {
         scores.FIVE_YEAR_EXPIRY += 3;
       } else if (
@@ -429,8 +438,6 @@ export function classifyDateRoles(
   const overallConfidence =
     expiryCandidates.length > 0
       ? Math.max(...expiryCandidates.map((c) => c.confidence))
-      : candidates.length > 0
-      ? Math.max(...candidates.map((c) => c.confidence))
       : 0.0;
 
   return {

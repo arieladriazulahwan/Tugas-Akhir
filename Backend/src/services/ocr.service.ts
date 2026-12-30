@@ -173,10 +173,10 @@ function scoreOcrTextAdequacy(text: string): TextAdequacyEvaluation {
     (/STATUS\s+PERKAWINAN/i.test(clean) && /KEWARGANEGARAAN/i.test(clean));
 
   const score =
-    Math.min(meaningfulWords, 80) * 4 +
+    Math.min(meaningfulWords, 55) * 4 +
     domainHits * 80 +
     Math.min(dateMatches.length, 3) * 55 +
-    (hasExpiryCueWithDate ? 70 : 0) +
+    (hasExpiryCueWithDate ? 160 : 0) +
     idHits * 65 +
     Math.min(20, Math.floor(clean.length / 20)) -
     Math.min(120, singleCharNoise * 2);
@@ -224,7 +224,7 @@ async function buildPreprocessedVariant(
       .sharpen();
   } else if (mode === "dark_clahe") {
     // Penguatan eksposur linear tanpa normalize() agar kilau flash tidak menahan teks kartu tetap redup
-    const gain = meanLuma < 50 ? 2.8 : meanLuma < 90 ? 2.0 : 1.5;
+    const gain = meanLuma < 50 ? 2.8 : meanLuma < 95 ? 2.35 : 1.7;
     pipeline = pipeline
       .grayscale()
       .linear(gain, 0)
@@ -340,7 +340,7 @@ export async function recognizeDocumentText(
       const pass2 = await worker.recognize(processedClahe0Path);
       const pass2Text = pass2.data.text.trim();
       const pass2Eval = scoreOcrTextAdequacy(pass2Text);
-      if (pass2Eval.score > bestEval.score) {
+      if (isBetterOcrCandidate(pass2Eval, bestEval)) {
         bestText = pass2Text;
         bestEval = pass2Eval;
       }
@@ -360,7 +360,7 @@ export async function recognizeDocumentText(
         const darkRes = await worker.recognize(darkPath);
         const darkText = darkRes.data.text.trim();
         const darkEval = scoreOcrTextAdequacy(darkText);
-        if (darkEval.score > bestEval.score) {
+        if (isBetterOcrCandidate(darkEval, bestEval)) {
           bestText = darkText;
           bestEval = darkEval;
           console.log(
@@ -381,7 +381,7 @@ export async function recognizeDocumentText(
           const rotRes = await worker.recognize(rotPath);
           const rotText = rotRes.data.text.trim();
           const rotEval = scoreOcrTextAdequacy(rotText);
-          if (rotEval.score > bestEval.score) {
+          if (isBetterOcrCandidate(rotEval, bestEval)) {
             bestText = rotText;
             bestEval = rotEval;
             bestRotation = rot;
@@ -411,7 +411,7 @@ export async function recognizeDocumentText(
           const roiRes = await worker.recognize(roiPath);
           const roiText = roiRes.data.text.trim();
           const roiEval = scoreOcrTextAdequacy(roiText);
-          if (roiEval.score > bestEval.score) {
+          if (isBetterOcrCandidate(roiEval, bestEval)) {
             bestText = roiText;
             bestEval = roiEval;
             console.log(
@@ -431,8 +431,8 @@ export async function recognizeDocumentText(
         const redText = redRes.data.text.trim();
         const redEval = scoreOcrTextAdequacy(redText);
         if (
-          redEval.score > bestEval.score &&
-          (redEval.domainHits > bestEval.domainHits || redText.length >= bestText.length)
+          isBetterOcrCandidate(redEval, bestEval) &&
+          (redEval.hasExpiryCueWithDate || redEval.domainHits > bestEval.domainHits || redText.length >= bestText.length)
         ) {
           bestText = redText;
           bestEval = redEval;
@@ -450,4 +450,25 @@ export async function recognizeDocumentText(
   } finally {
     await Promise.all(tempPaths.map((p) => fs.unlink(p).catch(() => undefined)));
   }
+}
+
+function isBetterOcrCandidate(
+  candidate: TextAdequacyEvaluation,
+  currentBest: TextAdequacyEvaluation
+): boolean {
+  if (
+    candidate.hasExpiryCueWithDate &&
+    !currentBest.hasExpiryCueWithDate &&
+    candidate.domainHits >= 1
+  ) {
+    return true;
+  }
+  if (
+    currentBest.hasExpiryCueWithDate &&
+    !candidate.hasExpiryCueWithDate &&
+    currentBest.domainHits >= 1
+  ) {
+    return false;
+  }
+  return candidate.score > currentBest.score;
 }
