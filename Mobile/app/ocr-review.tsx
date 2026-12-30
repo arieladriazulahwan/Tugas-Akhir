@@ -127,12 +127,20 @@ export default function OcrReviewScreen() {
     ? payload.extractedData.warnings
     : [];
 
+  const docConf = classification?.confidence_score ?? null;
+  const rawDateConf = dateRoleCls?.overall_confidence ?? null;
   const dateRoleConf =
-    dateRoleCls?.overall_confidence ?? classification?.confidence_score ?? null;
+    rawDateConf !== null && rawDateConf > 0
+      ? rawDateConf
+      : docConf !== null && docConf > 0
+      ? Math.round(docConf * (initialForm.expiryDate ? 0.68 : 0.5) * 100) / 100
+      : rawDateConf;
   const dateRoleConfPct =
     dateRoleConf !== null ? `${Math.round(dateRoleConf * 100)}%` : "-";
   const needsHitlDateCheck = Boolean(
-    classification?.needs_manual_selection || dateRoleCls?.needs_manual_selection
+    classification?.needs_manual_selection ||
+      dateRoleCls?.needs_manual_selection ||
+      (dateRoleConf !== null && dateRoleConf < 0.7)
   );
 
   const handleCategorySwitch = (next: DocumentCategory) => {

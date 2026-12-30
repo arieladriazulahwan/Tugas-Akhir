@@ -133,6 +133,26 @@ if (simData.documentType === "SIM") {
   assert.strictEqual(simData.dateOfBirth, "1977-07-01");
   assert.strictEqual(simData.expiryDate, "2028-06-16");
 }
+// Uji SIM modern tanpa label "Berlaku s/d" pada baris tanggal pojok kanan bawah
+const modernBareSimText = `
+INDONESIA
+SURAT IZIN MENGEMUDI
+DRIVING LICENSE
+3242-7707-000031
+2. KENDARI, 01-07-1977
+1. SANDRA ZULVIKAR SYAM
+3. A-PRIA
+4. JL LAUTE II NO. 92
+PEGAWAI NEGERI
+SULTRA
+16.06.2028
+`;
+const modernSimCls = classifyDocumentText(modernBareSimText);
+assert.strictEqual(modernSimCls.predicted_type, "SIM");
+const modernSimRoles = classifyDateRoles(modernBareSimText, "SIM");
+assert.strictEqual(modernSimRoles.best_by_role.FIVE_YEAR_EXPIRY?.iso_date, "2028-06-16");
+assert.ok(modernSimRoles.overall_confidence >= 0.7, "SIM modern tanpa label berlaku harus tetap percaya diri >= 0.70");
+assert.strictEqual(modernSimRoles.needs_manual_selection, false);
 console.log("✅ SIM Lulus!\n");
 
 console.log("--- [3] MENGUJI DOKUMEN STNK SIKLUS GANDA & PENURUNAN PKB ---");

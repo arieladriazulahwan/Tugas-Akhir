@@ -242,7 +242,7 @@ function cleanDateDigits(s: string): string {
 }
 
 function parseCandidateIsoDate(token: string): string | null {
-  const num = cleanDateDigits(token).match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
+  const num = cleanDateDigits(token).match(/^(\d{1,2})[ \t]*[./-][ \t]*(\d{1,2})[ \t]*[./-][ \t]*(\d{4})$/);
   if (num) {
     const d = Number(num[1]);
     const m = Number(num[2]);
@@ -253,7 +253,7 @@ function parseCandidateIsoDate(token: string): string | null {
     }
   }
 
-  const iso = cleanDateDigits(token).match(/^(\d{4})[./-](\d{1,2})[./-](\d{1,2})$/);
+  const iso = cleanDateDigits(token).match(/^(\d{4})[ \t]*[./-][ \t]*(\d{1,2})[ \t]*[./-][ \t]*(\d{1,2})$/);
   if (iso) {
     const y = Number(iso[1]);
     const m = Number(iso[2]);
@@ -298,6 +298,8 @@ export function classifyDateRoles(
     .filter(Boolean);
 
   const inferredDocType = docTypeHint ?? classifyDocumentText(rawText).predicted_type;
+  const hasExplicitSimIdentity =
+    /SURAT\s+IZIN\s+MENGEMUDI|DRIVING\s+LICEN[CS]E|\b\d{4}-\d{4}-\d{6}\b/i.test(rawText);
   const isSkpdSheet =
     inferredDocType === "STNK" &&
     /KETETAPAN\s+PAJAK\s+DAERAH|SWDKLLJ|NO\.?\s*SKUM|KOHIR|PKB\s+TERAKHIR|PEMBAHARUAN\s+STNK/i.test(
@@ -309,7 +311,7 @@ export function classifyDateRoles(
   const candidates: DateRoleCandidate[] = [];
 
   const datePattern =
-    /\b(?:\d{1,2}\s+[A-Za-z]{3,9}(?:\s*[\/&]\s*[A-Za-z]{3,9})?\s+\d{4}|[0-9OIlSBG]{1,2}[./-][0-9OIlSBG]{1,2}[./-][0-9OIlSBG]{4}|\d{4}[./-]\d{1,2}[./-]\d{1,2})\b/gi;
+    /\b(?:\d{1,2}\s+[A-Za-z]{3,9}(?:\s*[\/&]\s*[A-Za-z]{3,9})?\s+\d{4}|[0-9OIlSBG]{1,2}[ \t]*[./-][ \t]*[0-9OIlSBG]{1,2}[ \t]*[./-][ \t]*[0-9OIlSBG]{4}|\d{4}[ \t]*[./-][ \t]*\d{1,2}[ \t]*[./-][ \t]*\d{1,2})\b/gi;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -354,6 +356,26 @@ export function classifyDateRoles(
         scores.STNK_PKB_ANNUAL += 12;
       } else if (inferredDocType === "SIM" && scores.FIVE_YEAR_EXPIRY > 0) {
         scores.FIVE_YEAR_EXPIRY += 3;
+      } else if (
+        inferredDocType === "SIM" &&
+        hasExplicitSimIdentity &&
+        scores.NON_EXPIRY_DATE === 0 &&
+        scores.PBB_ANNUAL_DUE === 0 &&
+        scores.STNK_PKB_ANNUAL === 0 &&
+        scores.FIVE_YEAR_EXPIRY === 0
+      ) {
+        // SIM modern (2019+/2024+) mencetak tanggal masa berlaku di bagian bawah tanpa teks "Berlaku s/d"
+        const looksLikeBirthOrCityLine =
+          /^\s*2\s*[.)]|\bLAHIR\b/i.test(contextWithPrev) ||
+          /^[A-Za-z\s]{3,20},\s*\d/.test(line.trim());
+        const isLowerStandaloneDate =
+          i >= Math.floor(lines.length * 0.5) && line.trim().split(/\s+/).length <= 3;
+        const earlierBirth = candidates.some(
+          (c) => c.predicted_role === "NON_EXPIRY_DATE" && c.iso_date < isoDate
+        );
+        if (!looksLikeBirthOrCityLine && (isLowerStandaloneDate || earlierBirth)) {
+          scores.FIVE_YEAR_EXPIRY += earlierBirth ? 8 : 6;
+        }
       }
 
       const fallbackDefaultRole: DateRoleClass =
