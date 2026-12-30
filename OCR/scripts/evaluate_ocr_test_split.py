@@ -21,12 +21,15 @@ import re
 import subprocess
 import tempfile
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
 
 import cv2
 import numpy as np
+
+TESS_ENV = {**os.environ, "OMP_THREAD_LIMIT": "1"}
 
 
 def levenshtein_distance(seq_a: list[str] | str, seq_b: list[str] | str) -> int:
@@ -112,16 +115,16 @@ def compute_line_aligned_cer(hyp: str, ref_lines: list[str]) -> float:
     return total_edits / max(1, total_chars)
 
 
-def preprocess_for_ocr(img_path: Path, out_path: Path) -> None:
+def preprocess_for_ocr(img_path: Path, out_path: Path, target_width: int = 1600) -> None:
     img = cv2.imread(str(img_path))
     if img is None:
         raise FileNotFoundError(f"Tidak bisa membaca citra: {img_path}")
 
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     h, w = gray.shape[:2]
-    if w != 2400:
-        new_h = max(1, int(round(h * (2400.0 / w))))
-        gray = cv2.resize(gray, (2400, new_h), interpolation=cv2.INTER_CUBIC)
+    if w != target_width:
+        new_h = max(1, int(round(h * (float(target_width) / w))))
+        gray = cv2.resize(gray, (target_width, new_h), interpolation=cv2.INTER_CUBIC)
 
     norm = cv2.normalize(gray, None, 0, 255, cv2.NORM_MINMAX)
     blurred = cv2.GaussianBlur(norm, (0, 0), sigmaX=1.0)
@@ -132,7 +135,13 @@ def preprocess_for_ocr(img_path: Path, out_path: Path) -> None:
     cv2.imwrite(str(out_path), padded)
 
 
-def run_tesseract(img_path: Path, tessdata_dir: Path, lang: str, psm: int) -> str:
+def run_tesseract(
+    img_path: Path,
+    tessdata_dir: Path,
+    lang: str,
+    psm: int,
+    timeout_sec: int = 25,
+) -> str:
     cmd = [
         "tesseract",
         str(img_path),
@@ -144,26 +153,31 @@ def run_tesseract(img_path: Path, tessdata_dir: Path, lang: str, psm: int) -> st
         "--psm",
         str(psm),
     ]
-    proc = subprocess.run(
-        cmd,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
-    )
-    return proc.stdout.strip()
+    try:
+        proc = subprocess.run(
+            cmd,
+            env=TESS_ENV,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout_sec,
+            check=False,
+        )
+        return proc.stdout.strip()
+    except subprocess.TimeoutExpired:
+        return ""
 
 
 def recognize_with_multi_psm(img_path: Path, tessdata_dir: Path, lang: str) -> str:
-    t11 = run_tesseract(img_path, tessdata_dir, lang, psm=11)
-    words11 = len(re.findall(r"[A-Za-z0-9]{3,}", t11))
-    if words11 >= 20:
-        return t11
     t6 = run_tesseract(img_path, tessdata_dir, lang, psm=6)
     words6 = len(re.findall(r"[A-Za-z0-9]{3,}", t6))
-    return t11 if words11 >= words6 else t6
+    if words6 >= 18:
+        return t6
+    t11 = run_tesseract(img_path, tessdata_dir, lang, psm=11)
+    words11 = len(re.findall(r"[A-Za-z0-9]{3,}", t11))
+    return t6 if words6 >= words11 else t11
 
 
 def evaluate_model(
@@ -172,18 +186,18 @@ def evaluate_model(
     lang: str,
     test_cases: list[dict[str, Any]],
     preprocessed_cache: dict[Path, Path],
+    workers: int = 2,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     per_row: list[dict[str, Any]] = []
     agg_by_group: dict[str, list[tuple[float, float, float]]] = defaultdict(list)
 
-    for idx, item in enumerate(test_cases, start=1):
+    def eval_one(item: dict[str, Any]) -> dict[str, Any]:
         proc_img = preprocessed_cache[item["image_path"]]
         hyp = recognize_with_multi_psm(proc_img, tessdata_dir, lang)
         cer = compute_cer(hyp, item["gt_text"])
         wer = compute_wer(hyp, item["gt_text"])
         lcer = compute_line_aligned_cer(hyp, item["gt_lines"])
-
-        row = {
+        return {
             "model": label,
             "source_id": item["source_id"],
             "document_type": item["document_type"],
@@ -192,13 +206,20 @@ def evaluate_model(
             "wer": round(wer, 4),
             "line_aligned_cer": round(lcer, 4),
         }
-        per_row.append(row)
-        agg_by_group["ALL"].append((cer, wer, lcer))
-        agg_by_group[f"TYPE:{item['document_type']}"].append((cer, wer, lcer))
-        agg_by_group[f"COND:{item['condition']}"].append((cer, wer, lcer))
 
-        if idx % 40 == 0 or idx == len(test_cases):
-            print(f"[{label}] Progres evaluasi: {idx}/{len(test_cases)} citra uji")
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        futs = [ex.submit(eval_one, item) for item in test_cases]
+        for idx, fut in enumerate(as_completed(futs), start=1):
+            row = fut.result()
+            per_row.append(row)
+            agg_by_group["ALL"].append((row["cer"], row["wer"], row["line_aligned_cer"]))
+            agg_by_group[f"TYPE:{row['document_type']}"].append((row["cer"], row["wer"], row["line_aligned_cer"]))
+            agg_by_group[f"COND:{row['condition']}"].append((row["cer"], row["wer"], row["line_aligned_cer"]))
+
+            if idx % 20 == 0 or idx == len(test_cases):
+                print(f"[{label}] Progres evaluasi: {idx}/{len(test_cases)} citra uji", flush=True)
+
+    per_row.sort(key=lambda r: (r["source_id"], r["condition"]))
 
     summary: dict[str, Any] = {}
     for key, vals in sorted(agg_by_group.items()):
@@ -225,6 +246,8 @@ def main() -> None:
     parser.add_argument("--lang", default="ind+eng")
     parser.add_argument("--out-dir", required=True, help="Folder keluaran laporan JSON & CSV.")
     parser.add_argument("--max-docs", type=int, default=0, help="Batas jumlah citra test (0 = semua 240 citra).")
+    parser.add_argument("--width", type=int, default=1600, help="Lebar resize citra sebelum OCR (default: 1600px).")
+    parser.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 2), help="Jumlah worker paralel evaluasi.")
     args = parser.parse_args()
 
     dataset_root = Path(args.dataset_root)
@@ -260,17 +283,24 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
         preprocessed_cache: dict[Path, Path] = {}
-        print(f"Menyiapkan preprocessing OpenCV (2400px + border padding 30px) untuk {len(test_cases)} citra test...")
-        for i, item in enumerate(test_cases):
-            out_proc = tmp / f"proc_{i:04d}.png"
-            preprocess_for_ocr(item["image_path"], out_proc)
-            preprocessed_cache[item["image_path"]] = out_proc
+        print(
+            f"Menyiapkan preprocessing OpenCV ({args.width}px + border padding 30px) "
+            f"untuk {len(test_cases)} citra test (workers={args.workers})...",
+            flush=True,
+        )
+        tasks = [(item["image_path"], tmp / f"proc_{i:04d}.png") for i, item in enumerate(test_cases)]
+        with ThreadPoolExecutor(max_workers=args.workers) as ex:
+            futs = {ex.submit(preprocess_for_ocr, src, dst, args.width): (src, dst) for src, dst in tasks}
+            for fut in as_completed(futs):
+                fut.result()
+                src, dst = futs[fut]
+                preprocessed_cache[src] = dst
 
         base_sum, base_rows = evaluate_model(
-            "BASELINE", Path(args.baseline_tessdata), args.lang, test_cases, preprocessed_cache
+            "BASELINE", Path(args.baseline_tessdata), args.lang, test_cases, preprocessed_cache, workers=args.workers
         )
         fine_sum, fine_rows = evaluate_model(
-            "FINETUNED", Path(args.finetuned_tessdata), args.lang, test_cases, preprocessed_cache
+            "FINETUNED", Path(args.finetuned_tessdata), args.lang, test_cases, preprocessed_cache, workers=args.workers
         )
 
     report = {
