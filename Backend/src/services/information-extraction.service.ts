@@ -833,6 +833,8 @@ export function extractStnkInformation(
   if (!plateNumber && mode === "HYBRID") {
     const fuzzyPlate = findLineByFuzzyLabel(lines, [
       "NOMOR REGISTRASI",
+      "NOMOR POLISI",
+      "R POLISI",
       "NO REGISTRASI",
       "NO POLISI",
     ]);
@@ -1059,6 +1061,14 @@ export function extractStnkInformation(
       if (!expiryDate && mode === "HYBRID" && expiryIdx + 1 < lines.length) {
         expiryDate = findDate(lines[expiryIdx + 1], mode);
       }
+      if (
+        !expiryDate &&
+        mode === "HYBRID" &&
+        expiryIdx + 2 < lines.length &&
+        !/PKB\s+TERAKHIR|DITETAPKAN|PETUGAS/i.test(lines[expiryIdx + 2])
+      ) {
+        expiryDate = findDate(lines[expiryIdx + 2], mode);
+      }
     } else if (mode === "HYBRID") {
       const fuzzyExp = findLineByFuzzyLabel(lines, [
         "BERLAKU SAMPAI",
@@ -1085,12 +1095,21 @@ export function extractStnkInformation(
     }
 
     if (!annualDueDate || (!expiryDate && !isSkpdSheet)) {
+      const maxReasonableYear = new Date().getUTCFullYear() + 8;
       const datesFound: string[] = [];
-      for (const line of lines) {
-        if (/PKB\s+TERAKHIR|DITETAPKAN/i.test(line)) continue;
+      for (let li = 0; li < lines.length; li++) {
+        const line = lines[li];
+        const prev = li > 0 ? lines[li - 1] : "";
+        if (
+          /PKB\s+TERAKHIR|DITETAPKAN|PETUGAS\s+PENETAPAN|KOREKTOR/i.test(line) ||
+          /DITETAPKAN\s+TANGGAL|PETUGAS\s+PENETAPAN|KOREKTOR/i.test(prev)
+        ) {
+          continue;
+        }
         const d = findDate(line, mode);
         if (
           d &&
+          Number(d.slice(0, 4)) <= maxReasonableYear &&
           !datesFound.includes(d) &&
           dateRoles.candidates.find((c) => c.iso_date === d)?.predicted_role !==
             "NON_EXPIRY_DATE"
@@ -1115,10 +1134,18 @@ export function extractStnkInformation(
     }
 
     if (isSkpdSheet) {
+      const maxReasonableYear = new Date().getUTCFullYear() + 8;
       const skpdCandidates = lines
-        .filter((line) => !/PKB\s+TERAKHIR|DITETAPKAN/i.test(line))
+        .filter((line, idx) => {
+          const prev = idx > 0 ? lines[idx - 1] : "";
+          return (
+            !/PKB\s+TERAKHIR|DITETAPKAN|PETUGAS\s+PENETAPAN|KOREKTOR/i.test(line) &&
+            !/DITETAPKAN\s+TANGGAL|PETUGAS\s+PENETAPAN|KOREKTOR/i.test(prev)
+          );
+        })
         .map((line) => findDate(line, mode))
         .filter((d): d is string => Boolean(d))
+        .filter((d) => Number(d.slice(0, 4)) <= maxReasonableYear)
         .filter(
           (d) =>
             dateRoles.candidates.find((c) => c.iso_date === d)?.predicted_role !==

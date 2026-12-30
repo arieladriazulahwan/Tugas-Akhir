@@ -50,9 +50,69 @@ interface TextAdequacyEvaluation {
   meaningfulWords: number;
   domainHits: number;
   hasDateLike: boolean;
+  hasExpiryCueWithDate: boolean;
 }
 
-type PreprocessMode = "standard" | "clahe" | "dark_clahe" | "red_clahe";
+type PreprocessMode = "standard" | "clahe" | "dark_clahe" | "linear_clahe" | "red_clahe";
+
+/**
+ * Mencari bounding-box dokumen/lembar terang di atas latar berpola/gelap (mis. taplak meja)
+ * dengan menghitung kerapatan baris/kolom piksel dokumen agar ukuran raster optimal saat di-OCR.
+ */
+async function detectForegroundDocumentBox(
+  buf: Buffer
+): Promise<{ left: number; top: number; width: number; height: number } | null> {
+  const { data, info } = await sharp(buf)
+    .grayscale()
+    .resize({ width: 160, height: 160, fit: "inside" })
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const w = info.width;
+  const h = info.height;
+  const meta = await sharp(buf).metadata();
+  const W = meta.width ?? 0;
+  const H = meta.height ?? 0;
+  if (!W || !H) return null;
+
+  const sorted = Array.from(data).sort((a, b) => a - b);
+  const p65 = sorted[Math.floor(sorted.length * 0.65)] ?? 128;
+  const thresh = Math.max(55, Math.min(130, p65 - 10));
+
+  const rowCounts = new Array<number>(h).fill(0);
+  const colCounts = new Array<number>(w).fill(0);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (data[y * w + x] >= thresh) {
+        rowCounts[y] += 1;
+        colCounts[x] += 1;
+      }
+    }
+  }
+
+  const minCol = Math.max(4, Math.floor(h * 0.12));
+  const minRow = Math.max(4, Math.floor(w * 0.12));
+  const x1 = colCounts.findIndex((c) => c >= minCol);
+  const x2Rev = [...colCounts].reverse().findIndex((c) => c >= minCol);
+  const y1 = rowCounts.findIndex((r) => r >= minRow);
+  const y2Rev = [...rowCounts].reverse().findIndex((r) => r >= minRow);
+  if (x1 < 0 || y1 < 0 || x2Rev < 0 || y2Rev < 0) return null;
+
+  const x2 = colCounts.length - 1 - x2Rev;
+  const y2 = rowCounts.length - 1 - y2Rev;
+  if (x2 <= x1 || y2 <= y1) return null;
+
+  const fracArea = ((x2 - x1) / w) * ((y2 - y1) / h);
+  if (fracArea > 0.85 || fracArea < 0.15) return null;
+
+  const padX = Math.round(W * 0.02);
+  const padY = Math.round(H * 0.02);
+  const left = Math.max(0, Math.floor((x1 / w) * W) - padX);
+  const top = Math.max(0, Math.floor((y1 / h) * H) - padY);
+  const right = Math.min(W, Math.ceil(((x2 + 1) / w) * W) + padX);
+  const bottom = Math.min(H, Math.ceil(((y2 + 1) / h) * H) + padY);
+  if (right - left < 120 || bottom - top < 120) return null;
+  return { left, top, width: right - left, height: bottom - top };
+}
 
 /**
  * Menilai kualitas & ketercukupan keluaran OCR agar noise titik/spesies latar dokumen tidak
@@ -67,6 +127,7 @@ function scoreOcrTextAdequacy(text: string): TextAdequacyEvaluation {
       meaningfulWords: 0,
       domainHits: 0,
       hasDateLike: false,
+      hasExpiryCueWithDate: false,
     };
   }
 
@@ -75,9 +136,16 @@ function scoreOcrTextAdequacy(text: string): TextAdequacyEvaluation {
 
   const dateMatches =
     withoutCamWatermark.match(
-      /\b(?:\d{1,2}[./-]\d{1,2}[./-]\d{4}|\d{1,2}\s+[A-Z]{3,9}(?:\s*\/\s*[A-Z]{3,9})?\s+\d{4}|\d{4}[./-]\d{1,2}[./-]\d{1,2})\b/gi
+      /\b(?:\d{1,2}[ \t]*[./-][ \t]*\d{1,2}[ \t]*[./-][ \t]*\d{4}|\d{1,2}\s+[A-Z]{3,9}(?:\s*\/\s*[A-Z]{3,9})?\s+\d{4}|\d{4}[ \t]*[./-][ \t]*\d{1,2}[ \t]*[./-][ \t]*\d{1,2})\b/gi
     ) ?? [];
   const hasDateLike = dateMatches.length > 0;
+
+  const hasExpiryCueWithDate =
+    /(?:BERLAKU(?:\s*(?:SAMPAI|HINGGA|S\s*\/\s*D))?|JATUH\s*TEMPO|VALID\s*(?:UNTIL|THROUGH)|DATE\s+OF\s+EXPIRE?|MASA\s*BERLAKU)[\s\S]{0,80}\b(?:19|20)\d{2}\b/i.test(
+      withoutCamWatermark
+    ) ||
+    ((/SURAT\s+IZIN\s+MENGEMUDI|DRIVING\s+LICEN[CS]E|\b\d{4}-\d{4}-\d{6}\b/i.test(clean)) &&
+      dateMatches.some((d) => /202[4-9]|203\d/.test(d)));
 
   const domainPatterns = [
     /\bSIM\b|SURAT\s+IZIN\s+MENGEMUDI|DRIVING\s+LICEN[CS]E/i,
@@ -108,15 +176,16 @@ function scoreOcrTextAdequacy(text: string): TextAdequacyEvaluation {
     Math.min(meaningfulWords, 80) * 4 +
     domainHits * 80 +
     Math.min(dateMatches.length, 3) * 55 +
+    (hasExpiryCueWithDate ? 70 : 0) +
     idHits * 65 +
     Math.min(20, Math.floor(clean.length / 20)) -
     Math.min(120, singleCharNoise * 2);
 
-  // Tahap cukup jika ada kata bermakna, ciri kuat dokumen, dan indikator tanggal/ID/KTP
+  // Tahap cukup jika ada kata bermakna, ciri kuat dokumen, dan tanggal berlaku/jatuh tempo atau penanda KTP
   const isSufficient =
     meaningfulWords >= 10 &&
     domainHits >= 1 &&
-    (hasDateLike || hasExplicitLifetimeMarker) &&
+    (hasExpiryCueWithDate || hasExplicitLifetimeMarker) &&
     (domainHits >= 2 || idHits >= 1 || hasExplicitLifetimeMarker);
 
   return {
@@ -125,6 +194,7 @@ function scoreOcrTextAdequacy(text: string): TextAdequacyEvaluation {
     meaningfulWords,
     domainHits,
     hasDateLike,
+    hasExpiryCueWithDate,
   };
 }
 
@@ -132,7 +202,8 @@ async function buildPreprocessedVariant(
   uprightBuffer: Buffer,
   outPath: string,
   rotateDeg: 0 | 90 | 180 | 270,
-  mode: PreprocessMode = "standard"
+  mode: PreprocessMode = "standard",
+  meanLuma: number = 128
 ): Promise<void> {
   let pipeline = sharp(uprightBuffer);
   if (rotateDeg !== 0) {
@@ -152,10 +223,18 @@ async function buildPreprocessedVariant(
       .normalize()
       .sharpen();
   } else if (mode === "dark_clahe") {
+    // Penguatan eksposur linear tanpa normalize() agar kilau flash tidak menahan teks kartu tetap redup
+    const gain = meanLuma < 50 ? 2.8 : meanLuma < 90 ? 2.0 : 1.5;
     pipeline = pipeline
       .grayscale()
-      .gamma(1.9)
+      .linear(gain, 0)
       .clahe({ width: 48, height: 48, maxSlope: 4 })
+      .sharpen();
+  } else if (mode === "linear_clahe") {
+    pipeline = pipeline
+      .grayscale()
+      .clahe({ width: 64, height: 64, maxSlope: 3 })
+      .linear(1.35, -35)
       .normalize()
       .sharpen();
   } else if (mode === "clahe") {
@@ -212,7 +291,7 @@ export async function recognizeDocumentText(
     const claheMode: PreprocessMode = isVeryDarkPhoto ? "dark_clahe" : "clahe";
 
     const processed0Path = makeTempPath("deg0");
-    await buildPreprocessedVariant(uprightBuffer, processed0Path, 0, stage1Mode);
+    await buildPreprocessedVariant(uprightBuffer, processed0Path, 0, stage1Mode, meanLuma);
 
     console.log(
       `[OCR] Preprocessing gambar (2400px, mode=${stage1Mode}, luma=${Math.round(meanLuma)}, pad 30px) selesai.`
@@ -253,10 +332,10 @@ export async function recognizeDocumentText(
 
       // 5. Tahap 2: PSM.SINGLE_BLOCK + CLAHE adaptif (0 derajat) untuk tabel rapat / dokumen silau
       console.log(
-        `[OCR] Tahap 1 belum memadai (kata=${bestEval.meaningfulWords}, domain=${bestEval.domainHits}, tgl=${bestEval.hasDateLike}), beralih ke PSM.SINGLE_BLOCK (${claheMode})...`
+        `[OCR] Tahap 1 belum memadai (kata=${bestEval.meaningfulWords}, domain=${bestEval.domainHits}, exp=${bestEval.hasExpiryCueWithDate}), beralih ke PSM.SINGLE_BLOCK (${claheMode})...`
       );
       const processedClahe0Path = makeTempPath(`deg0-${claheMode}`);
-      await buildPreprocessedVariant(uprightBuffer, processedClahe0Path, 0, claheMode);
+      await buildPreprocessedVariant(uprightBuffer, processedClahe0Path, 0, claheMode, meanLuma);
       await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
       const pass2 = await worker.recognize(processedClahe0Path);
       const pass2Text = pass2.data.text.trim();
@@ -273,12 +352,30 @@ export async function recognizeDocumentText(
         return bestText;
       }
 
-      // 6. Tahap 3 (Fallback Orientasi): Uji 270°, 90°, dan 180° dengan CLAHE adaptif
+      // 5b. Tahap 2b: Pemulihan foto redup/silau (gain linear + CLAHE) ketika dokumen terdeteksi di 0° namun tanggal berlaku belum terbaca
+      if (!bestEval.hasExpiryCueWithDate && meanLuma < 115 && claheMode !== "dark_clahe") {
+        const darkPath = makeTempPath("deg0-darkgain");
+        await buildPreprocessedVariant(uprightBuffer, darkPath, 0, "dark_clahe", meanLuma);
+        await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
+        const darkRes = await worker.recognize(darkPath);
+        const darkText = darkRes.data.text.trim();
+        const darkEval = scoreOcrTextAdequacy(darkText);
+        if (darkEval.score > bestEval.score) {
+          bestText = darkText;
+          bestEval = darkEval;
+          console.log(
+            `[OCR] Penguatan eksposur linear meningkatkan skor ke ${darkEval.score} (exp=${darkEval.hasExpiryCueWithDate}).`
+          );
+        }
+        if (bestEval.isSufficient) return bestText;
+      }
+
+      // 6. Tahap 3 (Fallback Orientasi): Uji 270°, 90°, dan 180° dengan CLAHE adaptif bila orientasi 0° belum memadai
       if (isPortraitPhoto || !bestEval.hasDateLike || bestEval.domainHits <= 1) {
         const rotations: (270 | 90 | 180)[] = [270, 90, 180];
         for (const rot of rotations) {
           const rotPath = makeTempPath(`deg${rot}`);
-          await buildPreprocessedVariant(uprightBuffer, rotPath, rot, "clahe");
+          await buildPreprocessedVariant(uprightBuffer, rotPath, rot, "clahe", meanLuma);
 
           await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
           const rotRes = await worker.recognize(rotPath);
@@ -289,7 +386,7 @@ export async function recognizeDocumentText(
             bestEval = rotEval;
             bestRotation = rot;
             console.log(
-              `[OCR] Fallback rotasi ${rot}° menghasilkan teks lebih baik (kata=${rotEval.meaningfulWords}, domain=${rotEval.domainHits}, tgl=${rotEval.hasDateLike}).`
+              `[OCR] Fallback rotasi ${rot}° menghasilkan teks lebih baik (kata=${rotEval.meaningfulWords}, domain=${rotEval.domainHits}, exp=${rotEval.hasExpiryCueWithDate}).`
             );
           }
 
@@ -299,10 +396,36 @@ export async function recognizeDocumentText(
         }
       }
 
-      // 7. Tahap 4 (Darurat Silau / Kartu Berpola Biru): Ekstraksi kanal merah + CLAHE
-      if (!bestEval.isSufficient && (bestEval.domainHits <= 1 && bestEval.meaningfulWords < 28)) {
+      // 7. Tahap 4 (Crop Area Dokumen + Kontras Linear): Pangkas latar meja/taplak berpola saat tanggal jatuh tempo belum terbaca
+      if (!bestEval.hasExpiryCueWithDate) {
+        const rotatedBest =
+          bestRotation === 0
+            ? uprightBuffer
+            : await sharp(uprightBuffer).rotate(bestRotation).toBuffer();
+        const docBox = await detectForegroundDocumentBox(rotatedBest);
+        if (docBox) {
+          const croppedBuf = await sharp(rotatedBest).extract(docBox).toBuffer();
+          const roiPath = makeTempPath(`deg${bestRotation}-roi`);
+          await buildPreprocessedVariant(croppedBuf, roiPath, 0, "linear_clahe", meanLuma);
+          await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
+          const roiRes = await worker.recognize(roiPath);
+          const roiText = roiRes.data.text.trim();
+          const roiEval = scoreOcrTextAdequacy(roiText);
+          if (roiEval.score > bestEval.score) {
+            bestText = roiText;
+            bestEval = roiEval;
+            console.log(
+              `[OCR] Pemangkasan ROI dokumen (${bestRotation}°) meningkatkan skor ke ${roiEval.score} (exp=${roiEval.hasExpiryCueWithDate}).`
+            );
+          }
+          if (bestEval.isSufficient) return bestText;
+        }
+      }
+
+      // 8. Tahap 5 (Darurat Silau / Kartu Berpola Biru): Ekstraksi kanal merah + CLAHE
+      if (!bestEval.isSufficient && bestEval.domainHits <= 1 && bestEval.meaningfulWords < 28) {
         const redPath = makeTempPath(`deg${bestRotation}-red`);
-        await buildPreprocessedVariant(uprightBuffer, redPath, bestRotation, "red_clahe");
+        await buildPreprocessedVariant(uprightBuffer, redPath, bestRotation, "red_clahe", meanLuma);
         await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
         const redRes = await worker.recognize(redPath);
         const redText = redRes.data.text.trim();

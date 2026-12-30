@@ -205,12 +205,16 @@ const DATE_ROLE_RULES: Record<DateRoleClass, FeatureRule[]> = {
     { pattern: /TAHUNAN|SAMSAT/i, weight: 3 },
   ],
   FIVE_YEAR_EXPIRY: [
-    { pattern: /BERLAKU\s*(?:SAMPAI|HINGGA|S\s*\/\s*D)|DATE\s+OF\s+EXPIRE?|MASA\s*BERLAKU|VALID\s*UNTIL/i, weight: 10 },
-    { pattern: /SURAT\s+IZIN\s+MENGEMUDI|STNK|DRIVING\s+LICEN[CS]E|VEHICLE\s+REGISTRATION/i, weight: 4 },
+    {
+      pattern:
+        /[8B]ERLAKU\s*(?:SAMPAI|HINGGA|S\s*\/\s*D)|DATE\s+[0O]F\s+EXP[I1]RE?|MASA\s*BERLAKU|VALID\s*UNTIL|\b[8B]ERLAKU\b[\s\S]{0,45}\bEXP[I1]RE?\b/i,
+      weight: 10,
+    },
+    { pattern: /SURAT\s+IZIN\s+MENGEMUDI|STNK|DRIVING\s+LICEN[CS]E|VEHICLE\s+REGISTRATION|KODE\s+LOKASI/i, weight: 4 },
   ],
   NON_EXPIRY_DATE: [
     { pattern: /TEMPAT\s*\/?\s*T(?:GL|ANGGAL)\s*LAHIR|\bTGL\s*LAHIR|\bTTL\b/i, weight: 10 },
-    { pattern: /DITETAPKAN|TANGGAL\s*(?:TERBIT|CETAK|PENGESAHAN)|TGL\.?\s*TERBIT|PKB\s+TERAKHIR/i, weight: 10 },
+    { pattern: /DITETAPKAN|TANGGAL\s*(?:TERBIT|CETAK|PENGESAHAN)|TGL\.?\s*TERBIT|PKB\s+TERAKHIR|PETUGAS\s+PENETAPAN|KOREKTOR/i, weight: 10 },
     { pattern: /\b[A-Z]{3,20},\s+\d{1,2}\s+[A-Z]{3,9}\s+\d{4}\b/i, weight: 9 },
     { pattern: /^\s*2\s*[.)]\s*/i, weight: 7 },
   ],
@@ -318,11 +322,13 @@ export function classifyDateRoles(
     const matches = line.match(datePattern);
     if (!matches) continue;
 
-    // Gunakan konteks baris sebelumnya HANYA jika baris sebelumnya tidak memuat tanggal sendiri
-    // (mencegah label field sebelumnya bocor ke baris tanggal berikutnya seperti PKB -> Berlaku Sampai)
+    // Gunakan konteks hingga 2 baris sebelumnya jika baris tsb tidak memuat tanggal sendiri
+    // (mencegah label field sebelumnya bocor sekaligus menangkap header kolom tabel SKPD 'DITETAPKAN TANGGAL')
     const rawPrevLine = i > 0 ? lines[i - 1] : "";
     const prevHasOwnDate = rawPrevLine ? Boolean(rawPrevLine.match(datePattern)) : false;
-    const prevLine = prevHasOwnDate ? "" : rawPrevLine;
+    const rawPrev2Line = i > 1 && !prevHasOwnDate ? lines[i - 2] : "";
+    const prev2HasOwnDate = rawPrev2Line ? Boolean(rawPrev2Line.match(datePattern)) : false;
+    const prevLine = prevHasOwnDate ? "" : [prev2HasOwnDate ? "" : rawPrev2Line, rawPrevLine].filter(Boolean).join(" ");
     const contextSameLine = line.toUpperCase();
     const contextWithPrev = prevLine ? `${prevLine} ${line}`.toUpperCase() : contextSameLine;
 
