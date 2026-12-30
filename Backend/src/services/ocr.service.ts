@@ -52,6 +52,8 @@ interface TextAdequacyEvaluation {
   hasDateLike: boolean;
 }
 
+type PreprocessMode = "standard" | "clahe" | "dark_clahe" | "red_clahe";
+
 /**
  * Menilai kualitas & ketercukupan keluaran OCR agar noise titik/spesies latar dokumen tidak
  * menghentikan pencarian PSM/rotasi terlalu dini, sementara dokumen bersih tetap selesai 1 pass.
@@ -88,14 +90,14 @@ function scoreOcrTextAdequacy(text: string): TextAdequacyEvaluation {
 
   const idPatterns = [
     /\b\d{4}-\d{4}-\d{6}\b/, // Nomor SIM
-    /\b\d{2}[.\s-]?\d{2}[.\s-]?\d{3}[.\s-]?\d{3}[.\s-]?\d{3}[-.\s]?\d{4}[.\s-]?\d\b/, // NOP 18 digit
+    /\b\d{2}[.\s,-]?\d{2}[.\s,-]?\d{3}[.\s,-]?\d{3}[.\s,-]?\d{3}[-.,\s]?\d{4}[.\s,-]?\d\b/, // NOP 18 digit
     /\b[A-Z]{1,2}\s+\d{1,4}\s+[A-Z]{1,3}\b/, // Plat nomor
     /\b\d{16}\b/, // NIK 16 digit
   ];
   const idHits = idPatterns.filter((rx) => rx.test(clean)).length;
 
   const tokens = clean.split(/\s+/).filter(Boolean);
-  const meaningfulWords = tokens.filter((t) => /[A-Za-z0-9]{3,}/.test(t)).length;
+  const meaningfulWords = tokens.filter((t) => /^[A-Za-z0-9.,:/-]{3,}$/.test(t) && /[A-Za-z0-9]{3,}/.test(t)).length;
   const singleCharNoise = tokens.filter((t) => t.length <= 2 && !/^\d{1,2}$/.test(t)).length;
 
   const hasExplicitLifetimeMarker =
@@ -103,17 +105,19 @@ function scoreOcrTextAdequacy(text: string): TextAdequacyEvaluation {
     (/STATUS\s+PERKAWINAN/i.test(clean) && /KEWARGANEGARAAN/i.test(clean));
 
   const score =
-    Math.min(meaningfulWords, 120) * 5 +
-    domainHits * 35 +
-    Math.min(dateMatches.length, 3) * 50 +
-    idHits * 45 -
-    Math.min(90, singleCharNoise * 2);
+    Math.min(meaningfulWords, 80) * 4 +
+    domainHits * 80 +
+    Math.min(dateMatches.length, 3) * 55 +
+    idHits * 65 +
+    Math.min(20, Math.floor(clean.length / 20)) -
+    Math.min(120, singleCharNoise * 2);
 
-  // Tahap 1 cukup jika ada kata bermakna, ciri dokumen sasaran/KTP, serta tanggal atau penanda KTP
+  // Tahap cukup jika ada kata bermakna, ciri kuat dokumen, dan indikator tanggal/ID/KTP
   const isSufficient =
-    meaningfulWords >= 6 &&
+    meaningfulWords >= 10 &&
     domainHits >= 1 &&
-    (hasDateLike || hasExplicitLifetimeMarker);
+    (hasDateLike || hasExplicitLifetimeMarker) &&
+    (domainHits >= 2 || idHits >= 1 || hasExplicitLifetimeMarker);
 
   return {
     score,
@@ -127,20 +131,44 @@ function scoreOcrTextAdequacy(text: string): TextAdequacyEvaluation {
 async function buildPreprocessedVariant(
   uprightBuffer: Buffer,
   outPath: string,
-  rotateDeg: 0 | 90 | 270
+  rotateDeg: 0 | 90 | 180 | 270,
+  mode: PreprocessMode = "standard"
 ): Promise<void> {
   let pipeline = sharp(uprightBuffer);
   if (rotateDeg !== 0) {
     pipeline = pipeline.rotate(rotateDeg);
   }
+  pipeline = pipeline.resize({
+    width: 2400,
+    height: 2400,
+    fit: "inside",
+    withoutEnlargement: false,
+  });
+
+  if (mode === "red_clahe") {
+    pipeline = pipeline
+      .extractChannel("red")
+      .clahe({ width: 64, height: 64, maxSlope: 3 })
+      .normalize()
+      .sharpen();
+  } else if (mode === "dark_clahe") {
+    pipeline = pipeline
+      .grayscale()
+      .gamma(1.9)
+      .clahe({ width: 48, height: 48, maxSlope: 4 })
+      .normalize()
+      .sharpen();
+  } else if (mode === "clahe") {
+    pipeline = pipeline
+      .grayscale()
+      .clahe({ width: 64, height: 64, maxSlope: 3 })
+      .normalize()
+      .sharpen();
+  } else {
+    pipeline = pipeline.grayscale().normalize().sharpen();
+  }
+
   await pipeline
-    .resize({
-      width: 2400,
-      withoutEnlargement: false,
-    })
-    .grayscale()
-    .normalize()
-    .sharpen()
     .extend({
       top: 30,
       bottom: 30,
@@ -169,24 +197,39 @@ export async function recognizeDocumentText(
   };
 
   try {
-    // 1. Auto-orientasi EXIF terlebih dahulu ke buffer, lalu terapkan preprocessing 0 derajat
-    //    (resize 2400px, grayscale, normalize, sharpen, white border padding 30px)
+    // 1. Auto-orientasi EXIF & estimasi kecerahan rata-rata (<5 ms)
     const uprightBuffer = await sharp(imagePath).rotate().toBuffer();
-    const uprightMeta = await sharp(uprightBuffer).metadata();
-    const isPortraitPhoto =
-      Boolean(uprightMeta.width && uprightMeta.height && uprightMeta.height > uprightMeta.width);
+    const [uprightMeta, imgStats] = await Promise.all([
+      sharp(uprightBuffer).metadata(),
+      sharp(uprightBuffer).stats(),
+    ]);
+    const isPortraitPhoto = Boolean(
+      uprightMeta.width && uprightMeta.height && uprightMeta.height > uprightMeta.width
+    );
+    const meanLuma = imgStats.channels[0]?.mean ?? 128;
+    const isVeryDarkPhoto = meanLuma < 60;
+    const stage1Mode: PreprocessMode = isVeryDarkPhoto ? "dark_clahe" : "standard";
+    const claheMode: PreprocessMode = isVeryDarkPhoto ? "dark_clahe" : "clahe";
 
     const processed0Path = makeTempPath("deg0");
-    await buildPreprocessedVariant(uprightBuffer, processed0Path, 0);
+    await buildPreprocessedVariant(uprightBuffer, processed0Path, 0, stage1Mode);
 
-    console.log("[OCR] Preprocessing gambar (2400px + border padding 30px) selesai.");
+    console.log(
+      `[OCR] Preprocessing gambar (2400px, mode=${stage1Mode}, luma=${Math.round(meanLuma)}, pad 30px) selesai.`
+    );
 
     // 2. Lokasi folder model OCR
     const langPath = getOcrLangPath();
+    const hasLocalUncompressed =
+      Boolean(langPath) &&
+      fsSync.existsSync(path.join(langPath!, "ind.traineddata")) &&
+      fsSync.existsSync(path.join(langPath!, "eng.traineddata"));
 
     // 3. Inisialisasi Tesseract Worker
+    // Nonaktifkan cache cwd/gzip ketika file .traineddata lokal tersedia agar model hasil latih/terbaru selalu dipakai.
     const worker = await createWorker("ind+eng", 1, {
       langPath,
+      ...(hasLocalUncompressed ? { gzip: false, cacheMethod: "none" } : {}),
       logger: (message) => {
         if (message.status === "recognizing text") {
           console.log(`[OCR] Pengenalan teks: ${Math.round(message.progress * 100)}%`);
@@ -201,18 +244,21 @@ export async function recognizeDocumentText(
       const pass1 = await worker.recognize(processed0Path);
       let bestText = pass1.data.text.trim();
       let bestEval = scoreOcrTextAdequacy(bestText);
+      let bestRotation: 0 | 90 | 180 | 270 = 0;
 
       if (bestEval.isSufficient) {
         console.log("[OCR] Pembacaan tahap 1 memadai. Panjang karakter:", bestText.length);
         return bestText;
       }
 
-      // 5. Tahap 2: PSM.SINGLE_BLOCK (0 derajat) bila tahap 1 belum memadai
+      // 5. Tahap 2: PSM.SINGLE_BLOCK + CLAHE adaptif (0 derajat) untuk tabel rapat / dokumen silau
       console.log(
-        `[OCR] Keluaran tahap 1 belum memadai (kata=${bestEval.meaningfulWords}, tgl=${bestEval.hasDateLike}), beralih ke PSM.SINGLE_BLOCK...`
+        `[OCR] Tahap 1 belum memadai (kata=${bestEval.meaningfulWords}, domain=${bestEval.domainHits}, tgl=${bestEval.hasDateLike}), beralih ke PSM.SINGLE_BLOCK (${claheMode})...`
       );
+      const processedClahe0Path = makeTempPath(`deg0-${claheMode}`);
+      await buildPreprocessedVariant(uprightBuffer, processedClahe0Path, 0, claheMode);
       await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
-      const pass2 = await worker.recognize(processed0Path);
+      const pass2 = await worker.recognize(processedClahe0Path);
       const pass2Text = pass2.data.text.trim();
       const pass2Eval = scoreOcrTextAdequacy(pass2Text);
       if (pass2Eval.score > bestEval.score) {
@@ -222,18 +268,17 @@ export async function recognizeDocumentText(
 
       if (bestEval.isSufficient) {
         console.log(
-          `[OCR] Pembacaan multi-PSM selesai. Dipilih SINGLE_BLOCK (panjang: ${bestText.length}).`
+          `[OCR] Pembacaan multi-PSM + CLAHE selesai. Dipilih SINGLE_BLOCK (panjang: ${bestText.length}).`
         );
         return bestText;
       }
 
-      // 6. Tahap 3 (Fallback Orientasi): Untuk foto dokumen vertikal/terputar 90°/270° tanpa tag EXIF
-      //    (seperti foto potret STNK / SKPD), uji orientasi 270° lalu 90° bila pembacaan 0° belum memadai.
-      if (isPortraitPhoto || (!bestEval.hasDateLike && bestEval.domainHits <= 1)) {
-        const rotations: (270 | 90)[] = [270, 90];
+      // 6. Tahap 3 (Fallback Orientasi): Uji 270°, 90°, dan 180° dengan CLAHE adaptif
+      if (isPortraitPhoto || !bestEval.hasDateLike || bestEval.domainHits <= 1) {
+        const rotations: (270 | 90 | 180)[] = [270, 90, 180];
         for (const rot of rotations) {
           const rotPath = makeTempPath(`deg${rot}`);
-          await buildPreprocessedVariant(uprightBuffer, rotPath, rot);
+          await buildPreprocessedVariant(uprightBuffer, rotPath, rot, "clahe");
 
           await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
           const rotRes = await worker.recognize(rotPath);
@@ -242,14 +287,35 @@ export async function recognizeDocumentText(
           if (rotEval.score > bestEval.score) {
             bestText = rotText;
             bestEval = rotEval;
+            bestRotation = rot;
             console.log(
-              `[OCR] Fallback rotasi ${rot}° menghasilkan teks lebih baik (kata=${rotEval.meaningfulWords}, tgl=${rotEval.hasDateLike}).`
+              `[OCR] Fallback rotasi ${rot}° menghasilkan teks lebih baik (kata=${rotEval.meaningfulWords}, domain=${rotEval.domainHits}, tgl=${rotEval.hasDateLike}).`
             );
           }
 
           if (bestEval.isSufficient) {
             return bestText;
           }
+        }
+      }
+
+      // 7. Tahap 4 (Darurat Silau / Kartu Berpola Biru): Ekstraksi kanal merah + CLAHE
+      if (!bestEval.isSufficient && (bestEval.domainHits <= 1 && bestEval.meaningfulWords < 28)) {
+        const redPath = makeTempPath(`deg${bestRotation}-red`);
+        await buildPreprocessedVariant(uprightBuffer, redPath, bestRotation, "red_clahe");
+        await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
+        const redRes = await worker.recognize(redPath);
+        const redText = redRes.data.text.trim();
+        const redEval = scoreOcrTextAdequacy(redText);
+        if (
+          redEval.score > bestEval.score &&
+          (redEval.domainHits > bestEval.domainHits || redText.length >= bestText.length)
+        ) {
+          bestText = redText;
+          bestEval = redEval;
+          console.log(
+            `[OCR] Pemulihan kanal merah (${bestRotation}°) meningkatkan skor ke ${redEval.score} (domain=${redEval.domainHits}).`
+          );
         }
       }
 

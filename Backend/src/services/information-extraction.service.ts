@@ -367,12 +367,12 @@ export function normalizeDate(value: string): string | null {
   if (!value) return null;
   const trimmed = value.trim();
 
-  const numMatch = trimmed.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
+  const numMatch = trimmed.match(/^(\d{1,2})[ \t]*[./-][ \t]*(\d{1,2})[ \t]*[./-][ \t]*(\d{4})$/);
   if (numMatch) {
     return formatIsoDate(Number(numMatch[3]), Number(numMatch[2]), Number(numMatch[1]));
   }
 
-  const isoMatch = trimmed.match(/^(\d{4})[./-](\d{1,2})[./-](\d{1,2})$/);
+  const isoMatch = trimmed.match(/^(\d{4})[ \t]*[./-][ \t]*(\d{1,2})[ \t]*[./-][ \t]*(\d{1,2})$/);
   if (isoMatch) {
     return formatIsoDate(Number(isoMatch[1]), Number(isoMatch[2]), Number(isoMatch[3]));
   }
@@ -405,13 +405,13 @@ export function findDate(
     if (normalized) return normalized;
   }
 
-  const numMatch = value.match(/\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/);
+  const numMatch = value.match(/\b\d{1,2}[ \t]*[./-][ \t]*\d{1,2}[ \t]*[./-][ \t]*\d{4}\b/);
   if (numMatch) {
     const normalized = normalizeDate(numMatch[0]);
     if (normalized) return normalized;
   }
 
-  const isoMatch = value.match(/\b\d{4}[./-]\d{1,2}[./-]\d{1,2}\b/);
+  const isoMatch = value.match(/\b\d{4}[ \t]*[./-][ \t]*\d{1,2}[ \t]*[./-][ \t]*\d{1,2}\b/);
   if (isoMatch) {
     const normalized = normalizeDate(isoMatch[0]);
     if (normalized) return normalized;
@@ -428,7 +428,7 @@ export function findDate(
     }
 
     const noisyDateToken = value.match(
-      /\b[0-9OIlSBG]{1,2}[./-][0-9OIlSBG]{1,2}[./-][0-9OIlSBG]{4}\b/i
+      /\b[0-9OIlSBG]{1,2}[ \t]*[./-][ \t]*[0-9OIlSBG]{1,2}[ \t]*[./-][ \t]*[0-9OIlSBG]{4}\b/i
     );
     if (noisyDateToken) {
       const cleanedToken = normalizeOcrDigits(noisyDateToken[0]);
@@ -1172,8 +1172,10 @@ export function extractStnkInformation(
   if (!plateNumber) {
     warnings.push("Nomor Plat / Registrasi STNK belum berhasil dikenali.");
   }
-  if (!expiryDate) {
+  if (!isSkpdSheet && !expiryDate) {
     warnings.push("Masa berlaku STNK 5 tahun belum berhasil dikenali.");
+  } else if (isSkpdSheet && !annualDueDate) {
+    warnings.push("Tanggal jatuh tempo PKB tahunan pada SKPD belum berhasil dikenali.");
   }
 
   return {
@@ -1271,7 +1273,7 @@ export function extractPbbInformation(
   // 1. NOP (Nomor Objek Pajak) 18 digit
   let nop: string | null = null;
   const formattedNopMatch = text.match(
-    /\b\d{2}[.\s-]?\d{2}[.\s-]?\d{3}[.\s-]?\d{3}[.\s-]?\d{3}[-.\s]?\d{4}[.\s-]?\d\b/
+    /\b\d{2}[.\s,-]?\d{2}[.\s,-]?\d{3}[.\s,-]?\d{3}[.\s,-]?\d{3}[-.,\s]?\d{4}[.\s,-]?\d\b/
   );
   if (formattedNopMatch) {
     nop = formatNop18Digits(formattedNopMatch[0]);
@@ -1292,10 +1294,20 @@ export function extractPbbInformation(
       if (rawNop) {
         nop = formatNop18Digits(normalizeOcrDigits(rawNop));
       }
+      if (!nop && fuzzyNop) {
+        const lineCandidates = [fuzzyNop.valuePart, fuzzyNop.line, fuzzyNop.nextLine].filter(Boolean) as string[];
+        for (const cand of lineCandidates) {
+          const denseDigits = normalizeOcrDigits(cand).replace(/\D/g, "");
+          if (denseDigits.length >= 18) {
+            nop = formatNop18Digits(denseDigits.slice(0, 18));
+            if (nop) break;
+          }
+        }
+      }
     }
     if (!nop) {
       const noisyFormattedNop = text.match(
-        /\b[0-9OIlSBGZ]{2}[.\s-]?[0-9OIlSBGZ]{2}[.\s-]?[0-9OIlSBGZ]{3}[.\s-]?[0-9OIlSBGZ]{3}[.\s-]?[0-9OIlSBGZ]{3}[-.\s]?[0-9OIlSBGZ]{4}[.\s-]?[0-9OIlSBGZ]\b/i
+        /\b[0-9OIlSBGZ]{2}[.\s,-]?[0-9OIlSBGZ]{2}[.\s,-]?[0-9OIlSBGZ]{3}[.\s,-]?[0-9OIlSBGZ]{3}[.\s,-]?[0-9OIlSBGZ]{3}[-.,\s]?[0-9OIlSBGZ]{4}[.\s,-]?[0-9OIlSBGZ]\b/i
       );
       if (noisyFormattedNop) {
         nop = formatNop18Digits(normalizeOcrDigits(noisyFormattedNop[0]));

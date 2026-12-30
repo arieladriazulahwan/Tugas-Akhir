@@ -19,6 +19,7 @@ web-build/
 # Temporary Uploads & Cache
 Backend/uploads/*
 !Backend/uploads/.gitkeep
+Backend/*.traineddata
 **/__pycache__/
 *.pyc
 

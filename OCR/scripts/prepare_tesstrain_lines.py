@@ -29,6 +29,21 @@ import numpy as np
 from PIL import Image
 
 
+def load_allowed_unicharset(unicharset_path: Path | None) -> set[str] | None:
+    if not unicharset_path or not unicharset_path.exists():
+        return None
+    allowed: set[str] = {" "}
+    lines = unicharset_path.read_text(encoding="utf-8", errors="replace").splitlines()
+    for ln in lines[1:]:
+        if not ln:
+            continue
+        tok = ln.split(" ", 1)[0]
+        if tok in {"NULL", "Joined"} or tok.startswith("|"):
+            continue
+        allowed.add(tok)
+    return allowed if len(allowed) > 1 else None
+
+
 def normalize_gt_text(text: str) -> str:
     return " ".join(text.strip().split())
 
@@ -122,6 +137,8 @@ def prepare_line_patch(
     invert: bool = False,
     normalize_contrast: bool = False,
     tilt_deg: float = 0.0,
+    add_glare: bool = False,
+    patch_seed: int = 0,
 ) -> np.ndarray:
     h_img, w_img = img_gray.shape[:2]
     x1, y1, x2, y2 = bbox
@@ -136,6 +153,27 @@ def prepare_line_patch(
 
     if normalize_contrast:
         crop = cv2.normalize(crop, None, 0, 255, cv2.NORM_MINMAX)
+
+    if add_glare:
+        ch_g, cw_g = crop.shape[:2]
+        rng_g = random.Random(patch_seed)
+        # Simulasikan silau lampu / plastik laminasi + penurunan kontras ringan + artefak JPEG
+        cx = rng_g.uniform(0.25, 0.75) * cw_g
+        cy = rng_g.uniform(0.2, 0.8) * ch_g
+        rx = max(12.0, cw_g * rng_g.uniform(0.18, 0.36))
+        ry = max(8.0, ch_g * rng_g.uniform(0.45, 0.9))
+        yy, xx = np.ogrid[:ch_g, :cw_g]
+        glare_mask = np.exp(-(((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2))
+        alpha_glare = rng_g.uniform(0.22, 0.38)
+        crop_f = crop.astype(np.float32) * (1.0 - 0.15 * glare_mask) + (255.0 * alpha_glare * glare_mask)
+        crop_u8 = np.clip(crop_f, 0, 255).astype(np.uint8)
+        ok_enc, enc = cv2.imencode(".jpg", crop_u8, [int(cv2.IMWRITE_JPEG_QUALITY), rng_g.randint(58, 82)])
+        if ok_enc:
+            dec = cv2.imdecode(enc, cv2.IMREAD_GRAYSCALE)
+            if dec is not None:
+                crop = dec
+        else:
+            crop = crop_u8
 
     if abs(tilt_deg) > 0.05:
         ch, cw = crop.shape[:2]
@@ -183,8 +221,10 @@ def build_tesstrain_lines(
     output_dir: Path,
     splits: set[str],
     include_mild_tilt: bool = True,
+    unicharset_path: Path | None = None,
     seed: int = 2026,
 ) -> dict[str, Any]:
+    allowed_chars = load_allowed_unicharset(unicharset_path)
     gt_json_path = dataset_root / "ground_truth.json"
     manifest_csv_path = dataset_root / "dataset_manifest.csv"
 
@@ -201,10 +241,10 @@ def build_tesstrain_lines(
             old.unlink()
 
     rng = random.Random(seed)
-    stats: dict[str, int] = {"train": 0, "val": 0, "test": 0, "docs_processed": 0}
+    stats: dict[str, int] = {"train": 0, "val": 0, "test": 0, "docs_processed": 0, "skipped_unicharset": 0}
     manifest_out: list[dict[str, str]] = []
 
-    for doc in gt_data["documents"]:
+    for doc_idx, doc in enumerate(gt_data["documents"]):
         split = doc["split"]
         if split not in splits:
             continue
@@ -215,24 +255,26 @@ def build_tesstrain_lines(
         source_id = doc["source_id"]
         stats["docs_processed"] += 1
 
-        # Siapkan sumber kondisi yang tersedia (baik, buram, gelap)
-        cond_sources: list[tuple[str, Path, bool, float]] = []
+        # Siapkan sumber kondisi (baik, miringline, glare, buram, gelap, gelapnorm)
+        cond_sources: list[tuple[str, Path, bool, float, bool]] = []
         baik_path = manifest_rows.get((source_id, "baik"), dataset_root / doc["image_relpath"])
         if baik_path.exists():
-            cond_sources.append(("baik", baik_path, False, 0.0))
+            cond_sources.append(("baik", baik_path, False, 0.0, False))
             if include_mild_tilt:
                 tilt = round(rng.choice([-1, 1]) * rng.uniform(1.2, 2.3), 2)
-                cond_sources.append(("miringline", baik_path, False, tilt))
+                cond_sources.append(("miringline", baik_path, False, tilt, False))
+            if doc_idx % 2 == 0:
+                cond_sources.append(("glare", baik_path, False, 0.0, True))
 
         for aug_cond in ("buram", "gelap"):
             aug_path = manifest_rows.get((source_id, aug_cond))
             if aug_path and aug_path.exists():
-                cond_sources.append((aug_cond, aug_path, False, 0.0))
+                cond_sources.append((aug_cond, aug_path, False, 0.0, False))
                 if aug_cond == "gelap":
-                    cond_sources.append(("gelapnorm", aug_path, True, 0.0))
+                    cond_sources.append(("gelapnorm", aug_path, True, 0.0, False))
 
         cache_gray: dict[Path, np.ndarray] = {}
-        for cond_label, img_path, norm_contrast, tilt_deg in cond_sources:
+        for cond_label, img_path, norm_contrast, tilt_deg, use_glare in cond_sources:
             if img_path not in cache_gray:
                 img = cv2.imread(str(img_path), cv2.IMREAD_GRAYSCALE)
                 if img is None:
@@ -243,6 +285,9 @@ def build_tesstrain_lines(
             for line_idx, (bbox, raw_text, invert) in enumerate(specs):
                 gt_clean = normalize_gt_text(raw_text)
                 if not gt_clean:
+                    continue
+                if allowed_chars is not None and any(ch not in allowed_chars for ch in gt_clean):
+                    stats["skipped_unicharset"] += 1
                     continue
 
                 stem = f"{split}__{source_id.lower()}__{cond_label}__l{line_idx:02d}"
@@ -255,6 +300,8 @@ def build_tesstrain_lines(
                     invert=invert,
                     normalize_contrast=norm_contrast,
                     tilt_deg=tilt_deg,
+                    add_glare=use_glare,
+                    patch_seed=seed + doc_idx * 100 + line_idx,
                 )
                 Image.fromarray(patch).save(out_png, format="PNG", dpi=(300, 300))
                 with open(out_gt, "w", encoding="utf-8", newline="\n") as gf:
@@ -307,19 +354,26 @@ def main() -> None:
         action="store_true",
         help="Nonaktifkan variasi miring ringan garis +/-2 derajat.",
     )
+    parser.add_argument(
+        "--unicharset",
+        default="",
+        help="Opsional: path .lstm-unicharset model dasar agar baris berkarakter asing otomatis dilewati.",
+    )
     parser.add_argument("--seed", type=int, default=2026)
     args = parser.parse_args()
 
+    unichar_arg = Path(args.unicharset) if args.unicharset.strip() else None
     stats = build_tesstrain_lines(
         dataset_root=Path(args.dataset_root),
         output_dir=Path(args.output_dir),
         splits=set(args.splits),
         include_mild_tilt=not args.no_mild_tilt,
+        unicharset_path=unichar_arg,
         seed=args.seed,
     )
     print(
         f"✅ Selesai menyiapkan line-level ground truth di {args.output_dir}: "
-        f"dokumen={stats['docs_processed']}, baris_train={stats['train']}, baris_val={stats['val']}"
+        f"dokumen={stats['docs_processed']}, baris_train={stats['train']}, baris_val={stats['val']}, dilewati_unicharset={stats['skipped_unicharset']}"
     )
 
 

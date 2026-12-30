@@ -13,6 +13,7 @@
     },
     "android": {
       "package": "com.pindaimasa.app",
+      "usesCleartextTraffic": true,
       "adaptiveIcon": {
         "backgroundColor": "#E7F4EF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -44,9 +45,17 @@
       ],
       "expo-secure-store",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "PindaiMasa memerlukan akses kamera untuk memindai dokumen SIM, STNK, dan SPPT PBB secara langsung.",
+          "recordAudioAndroid": false,
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-image-picker",
         {
-          "cameraPermission": "PindaiMasa memerlukan akses kamera untuk memotret dokumen KTP-el, SIM, dan STNK.",
+          "cameraPermission": "PindaiMasa memerlukan akses kamera untuk memotret dokumen SIM, STNK, dan SPPT PBB.",
           "photosPermission": "PindaiMasa memerlukan akses galeri foto untuk memilih citra dokumen."
         }
       ],

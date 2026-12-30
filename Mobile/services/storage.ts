@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import Constants from "expo-constants";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import type { DocumentRecord, UserProfile } from "@/types/document";
@@ -75,9 +76,41 @@ export async function clearAuthSession(): Promise<void> {
   await deleteSecureItem(USER_KEY);
 }
 
+function extractExpoDevHost(): string | null {
+  const manifestExtra = Constants.manifest2?.extra as
+    | { expoGo?: { debuggerHost?: string } }
+    | undefined;
+  const rawHostUri =
+    Constants.expoConfig?.hostUri ??
+    Constants.expoGoConfig?.debuggerHost ??
+    manifestExtra?.expoGo?.debuggerHost ??
+    null;
+
+  if (!rawHostUri) return null;
+  const host = rawHostUri.split(":")[0]?.trim();
+  if (
+    !host ||
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host.endsWith(".exp.direct") ||
+    host.endsWith(".expo.dev")
+  ) {
+    return null;
+  }
+  return host;
+}
+
 export function getDefaultApiBaseUrl(): string {
   const envUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, "");
   if (envUrl) return envUrl;
+
+  if (Platform.OS !== "web") {
+    const devHost = extractExpoDevHost();
+    if (devHost) {
+      return `http://${devHost}:4000/api`;
+    }
+  }
+
   if (Platform.OS === "android") {
     return "http://10.0.2.2:4000/api";
   }
@@ -89,8 +122,22 @@ export async function saveApiBaseUrl(url: string): Promise<void> {
 }
 
 export async function loadApiBaseUrl(): Promise<string> {
+  const envUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, "");
+  if (envUrl) return envUrl;
+
+  if (Platform.OS !== "web") {
+    const devHost = extractExpoDevHost();
+    if (devHost) {
+      return `http://${devHost}:4000/api`;
+    }
+  }
+
   const saved = await AsyncStorage.getItem(API_URL_KEY);
-  return saved?.trim() || getDefaultApiBaseUrl();
+  const trimmed = saved?.trim();
+  if (trimmed && !trimmed.includes("10.0.2.2")) {
+    return trimmed;
+  }
+  return getDefaultApiBaseUrl();
 }
 
 export async function savePreferences(prefs: AppPreferences): Promise<void> {

@@ -76,6 +76,7 @@ const CLASSIFICATION_RULES: Record<DocumentType, FeatureRule[]> = {
     { pattern: /NAMA\s+WAJIB\s+PAJAK|\bWAJIB\s+PAJAK\b/i, weight: 7 },
     { pattern: /TAHUN\s+PAJAK|\bNJOP\b|\bNJOPTKP\b/i, weight: 6 },
     { pattern: /YANG\s+HARUS\s+DIBAYAR|PBB\s+TERHUTANG/i, weight: 6 },
+    { pattern: /NJOP\s+(?:BUMI|BANGUNAN)|TGL\.?\s*JATUH\s*TEMPO/i, weight: 6 },
     { pattern: /JATUH\s+TEMPO(?:\s+PEMBAYARAN)?/i, weight: 4 },
   ],
 };
@@ -87,7 +88,9 @@ const LIFETIME_DOC_RULES: { label: string; pattern: RegExp; weight: number }[] =
   { label: "PROVINSI KTP", pattern: /\bPROVINSI\b[\s\S]{0,60}(?:\bKABUPATEN\b|\bKOTA\b)/i, weight: 8 },
   { label: "LABEL NIK", pattern: /\bN[I1]K\b/i, weight: 7 },
   { label: "JENIS KELAMIN & AGAMA", pattern: /JENIS\s*KELAM[I1]N[\s\S]{0,220}\bAGAMA\b/i, weight: 8 },
-  { label: "STATUS PERKAWINAN", pattern: /STATUS\s+PERKAW[I1]NAN/i, weight: 6 },
+  { label: "AGAMA KTP", pattern: /\b(?:ISLAM|KRISTEN|KATOLIK|HINDU|BUDDHA|KONGHUCU)\b/i, weight: 7 },
+  { label: "STATUS PERKAWINAN", pattern: /STATUS\s+PERKAW[I1]NAN|BELUM\s+KAWIN|CERAI\s+HIDUP/i, weight: 6 },
+  { label: "PEKERJAAN & WNI", pattern: /PEKERJAAN[\s\S]{0,160}KEWARGANEGARAAN/i, weight: 7 },
   { label: "GOLONGAN DARAH", pattern: /GOL(?:ONGAN)?\.?\s*DARAH/i, weight: 5 },
   { label: "KEWARGANEGARAAN WNI", pattern: /KEWARGANEGARAAN.*\bWNI\b|\bWNI\b/i, weight: 6 },
   { label: "KEL/DESA & RT/RW", pattern: /KEL(?:URAHAN)?\s*\/\s*DESA|RT\s*\/\s*RW/i, weight: 4 },

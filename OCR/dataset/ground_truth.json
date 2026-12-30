@@ -1,6 +1,6 @@
 {
   "project": "PindaiMasa",
-  "note": "Dataset spesimen sintetis bebas PII meniru tata letak dokumen asli IMG.zip (SIM Korlantas, STNK 2-kolom/SKPD, SPPT PBB-P2) berpenanda SPESIMEN RISET dengan source-item split 50/10/40.",
+  "note": "Dataset spesimen sintetis bebas PII meniru tata letak dokumen asli IMG.zip (SIM Korlantas, STNK 2-kolom/SKPD, SPPT PBB-P2) berpenanda SPESIMEN RISET dengan source-item split 50/10/40 [v2-multifont].",
   "total_source_documents": 150,
   "total_images_with_augmentations": 600,
   "documents": [
@@ -224,7 +224,7 @@
       "expected_fields": {
         "licenseClass": "B I",
         "licenseNumber": "2638-7607-000114",
-        "fullName": "TARIQ HIDAYAT",
+        "fullName": "TARIK HIDAYAT",
         "dateOfBirth": "1976-07-17",
         "expiryDate": "2027-04-27"
       }
@@ -524,7 +524,7 @@
       "expected_fields": {
         "licenseClass": "B I",
         "licenseNumber": "2978-8907-000134",
-        "fullName": "TARIQ HIDAYAT",
+        "fullName": "TARIK HIDAYAT",
         "dateOfBirth": "1989-07-09",
         "expiryDate": "2028-03-22"
       }
@@ -988,7 +988,7 @@
       "expected_fields": {
         "docVariant": "STNK_SHEET",
         "plateNumber": "L 1618 ZA",
-        "ownerName": "TARIQ HIDAYAT",
+        "ownerName": "TARIK HIDAYAT",
         "hasSkpdLine": true,
         "annualDueDate": "2027-07-26",
         "expiryDate": "2030-07-26"
@@ -1308,7 +1308,7 @@
       "expected_fields": {
         "docVariant": "STNK_SHEET",
         "plateNumber": "L 2358 YA",
-        "ownerName": "TARIQ HIDAYAT",
+        "ownerName": "TARIK HIDAYAT",
         "hasSkpdLine": true,
         "annualDueDate": "2027-01-22",
         "expiryDate": "2030-01-22"
@@ -1802,7 +1802,7 @@
       "expected_fields": {
         "nop": "35.78.015.014.018-0198.2",
         "taxYear": "2026",
-        "taxpayerName": "TARIQ HIDAYAT",
+        "taxpayerName": "TARIK HIDAYAT",
         "objectAddress": "JL. DIPONEGORO NO. 24",
         "taxAmount": "Rp 340.000",
         "issueDate": "2026-01-16",
@@ -2142,7 +2142,7 @@
       "expected_fields": {
         "nop": "35.78.017.009.003-0338.1",
         "taxYear": "2026",
-        "taxpayerName": "TARIQ HIDAYAT",
+        "taxpayerName": "TARIK HIDAYAT",
         "objectAddress": "JL. DIPONEGORO NO. 24",
         "taxAmount": "Rp 410.000",
         "issueDate": "2026-01-06",

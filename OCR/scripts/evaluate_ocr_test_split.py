@@ -126,6 +126,11 @@ def preprocess_for_ocr(img_path: Path, out_path: Path, target_width: int = 1600)
         new_h = max(1, int(round(h * (float(target_width) / w))))
         gray = cv2.resize(gray, (target_width, new_h), interpolation=cv2.INTER_CUBIC)
 
+    # Selaras dengan Backend: aktifkan CLAHE adaptif pada citra redup/kontras rendah
+    if float(np.mean(gray)) < 105.0:
+        clahe = cv2.createCLAHE(clipLimit=2.5, tileGridSize=(8, 8))
+        gray = clahe.apply(gray)
+
     norm = cv2.normalize(gray, None, 0, 255, cv2.NORM_MINMAX)
     blurred = cv2.GaussianBlur(norm, (0, 0), sigmaX=1.0)
     sharpened = cv2.addWeighted(norm, 1.35, blurred, -0.35, 0)

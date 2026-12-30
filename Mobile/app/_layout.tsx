@@ -1,6 +1,11 @@
 import { Stack, useRouter, useSegments } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import {
+  initialWindowMetrics,
+  SafeAreaProvider,
+} from "react-native-safe-area-context";
 import Colors from "@/constants/Colors";
 import { AppDataProvider, useAppData } from "@/context/AppDataContext";
 
@@ -47,9 +52,12 @@ function RootNavigator() {
 
 export default function RootLayout() {
   return (
-    <AppDataProvider>
-      <RootNavigator />
-    </AppDataProvider>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      <StatusBar style="dark" />
+      <AppDataProvider>
+        <RootNavigator />
+      </AppDataProvider>
+    </SafeAreaProvider>
   );
 }
 

@@ -21,6 +21,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from augment_dataset import process_directory
@@ -41,7 +42,7 @@ REGIONS = [
 
 FIRST_NAMES_M = [
     "ANDI", "BUDI", "DEDI", "FAJAR", "HENDRA",
-    "JOKO", "RIZKY", "TARIQ", "WAHYU", "ZULFIKAR",
+    "JOKO", "RIZKY", "TARIK", "WAHYU", "ZULFIKAR",
 ]
 FIRST_NAMES_F = [
     "AYU", "DEWI", "FITRI", "INTAN", "LESTARI",
@@ -95,25 +96,77 @@ MONTH_ID_FULL = [
 ]
 
 
-def load_font(size: int, bold: bool = False, mono: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+def load_font(
+    size: int,
+    bold: bool = False,
+    mono: bool = False,
+    family_idx: int = 0,
+) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    fam = family_idx % 4
     candidates: list[str] = []
     if mono:
+        if fam % 2 == 0:
+            candidates = [
+                "C:/Windows/Fonts/consolab.ttf" if bold else "C:/Windows/Fonts/consola.ttf",
+                "/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf" if bold else "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
+                "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+            ]
+        else:
+            candidates = [
+                "C:/Windows/Fonts/courbd.ttf" if bold else "C:/Windows/Fonts/cour.ttf",
+                "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+                "/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf" if bold else "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
+            ]
+        eff_size = max(10, int(round(size * 0.94)))
+    elif fam == 1:
         candidates = [
-            "C:/Windows/Fonts/consolab.ttf" if bold else "C:/Windows/Fonts/consola.ttf",
-            "C:/Windows/Fonts/courbd.ttf" if bold else "C:/Windows/Fonts/cour.ttf",
-            "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+            "C:/Windows/Fonts/calibrib.ttf" if bold else "C:/Windows/Fonts/calibri.ttf",
+            "/usr/share/fonts/truetype/crosextra/Carlito-Bold.ttf" if bold else "/usr/share/fonts/truetype/crosextra/Carlito-Regular.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
         ]
+        eff_size = size
+    elif fam == 2:
+        candidates = [
+            "C:/Windows/Fonts/tahomabd.ttf" if bold else "C:/Windows/Fonts/tahoma.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf" if bold else "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
+        ]
+        eff_size = max(10, int(round(size * 0.94)))
+    elif fam == 3:
+        candidates = [
+            "C:/Windows/Fonts/georgiab.ttf" if bold else "C:/Windows/Fonts/georgia.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf" if bold else "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf",
+        ]
+        eff_size = max(10, int(round(size * 0.92)))
     else:
         candidates = [
             "C:/Windows/Fonts/arialbd.ttf" if bold else "C:/Windows/Fonts/arial.ttf",
-            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
             "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         ]
+        eff_size = size
 
     for path_str in candidates:
         if Path(path_str).exists():
-            return ImageFont.truetype(path_str, size=size)
+            return ImageFont.truetype(path_str, size=eff_size)
     return ImageFont.load_default()
+
+
+def apply_background_texture(img: Image.Image, doc_id: str, is_plastic: bool = False) -> Image.Image:
+    """Menambahkan tekstur serat/pantulan halus pada latar blangko sebelum teks digambar."""
+    arr = np.asarray(img, dtype=np.float32)
+    h, w = arr.shape[:2]
+    seed_val = sum((i + 1) * ord(ch) for i, ch in enumerate(doc_id))
+    rng = np.random.default_rng(seed_val)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    diag = ((xx / max(1, w)) * 0.65 + (yy / max(1, h)) * 0.35 - 0.5) * rng.uniform(-14.0, 14.0)
+    wave_freq = 0.08 if is_plastic else 0.045
+    micro_wave = np.sin(yy * wave_freq + xx * 0.02) * (3.5 if is_plastic else 2.2)
+    grain = rng.normal(0.0, 2.5, size=(h, w)).astype(np.float32)
+    delta = (diag + micro_wave + grain)[:, :, None]
+    out = np.clip(arr + delta, 0, 255).astype(np.uint8)
+    return Image.fromarray(out)
 
 
 def assign_split(index: int, total: int) -> str:
@@ -151,8 +204,10 @@ def render_sim_card(record: dict[str, Any], out_path: Path) -> str:
     img = Image.new("RGB", (W, H), (242, 246, 250))
     draw = ImageDraw.Draw(img)
 
-    # Latar kartu putih-biru lembut + bingkai bulat
+    # Latar kartu putih-biru lembut + bingkai bulat + tekstur kartu laminasi
     draw.rounded_rectangle((10, 10, W - 10, H - 10), radius=24, fill=(247, 250, 253), outline=(148, 163, 184), width=3)
+    img = apply_background_texture(img, record["source_id"], is_plastic=True)
+    draw = ImageDraw.Draw(img)
 
     # Banner merah-putih atas ala SIM Indonesia baru
     for y_band in range(14, 126):
@@ -166,14 +221,15 @@ def render_sim_card(record: dict[str, Any], out_path: Path) -> str:
     draw.ellipse((34, 24, 114, 106), fill=(212, 168, 52), outline=(255, 232, 140), width=3)
     draw.text((74, 65), "POLRI", fill=(120, 42, 12), font=load_font(15, bold=True), anchor="mm")
 
-    f_ind = load_font(42, bold=True)
-    f_sub = load_font(22, bold=True)
-    f_drv = load_font(20, bold=True)
-    f_cls = load_font(56, bold=True)
-    f_num = load_font(30, bold=True)
-    f_line = load_font(22, bold=True)
-    f_exp = load_font(25, bold=True)
-    f_small = load_font(14, bold=True)
+    fam = int(record["source_id"].split("-")[1])
+    f_ind = load_font(42, bold=True, family_idx=fam)
+    f_sub = load_font(22, bold=True, family_idx=fam)
+    f_drv = load_font(20, bold=True, family_idx=fam)
+    f_cls = load_font(56, bold=True, family_idx=fam)
+    f_num = load_font(30, bold=True, mono=(fam % 2 == 0), family_idx=fam)
+    f_line = load_font(22, bold=True, family_idx=fam)
+    f_exp = load_font(25, bold=True, mono=(fam % 3 == 0), family_idx=fam)
+    f_small = load_font(14, bold=True, family_idx=fam)
 
     draw.text((134, 24), "INDONESIA", fill=(255, 255, 255), font=f_ind)
     draw.text((134, 76), "SURAT IZIN MENGEMUDI", fill=(255, 235, 235), font=f_sub)
@@ -230,6 +286,8 @@ def render_stnk_card(record: dict[str, Any], out_path: Path) -> str:
     """Merender STNK 2-kolom dwibahasa (stnk sisi belakang) atau SKPD Pajak (Stnk sisi depan)."""
     W, H = 1240, 780
 
+    fam = int(record["source_id"].split("-")[1])
+
     if record["doc_variant"] == "SKPD_SHEET":
         # Varian SKPD Pembayaran Tahunan PKB/SWDKLLJ (mengikuti Stnk sisi depan.jpeg)
         img = Image.new("RGB", (W, H), (247, 250, 241))
@@ -238,13 +296,15 @@ def render_stnk_card(record: dict[str, Any], out_path: Path) -> str:
         draw.rounded_rectangle((14, 14, W - 14, H - 14), radius=14, fill=(248, 250, 242), outline=(90, 118, 92), width=3)
         draw.rectangle((18, 18, W - 18, 108), fill=(228, 239, 224))
         draw.line([(18, 108), (W - 18, 108)], fill=(90, 118, 92), width=2)
+        img = apply_background_texture(img, record["source_id"], is_plastic=False)
+        draw = ImageDraw.Draw(img)
 
-        f_hdr = load_font(20, bold=True)
-        f_title = load_font(23, bold=True)
-        f_lbl = load_font(18, bold=True)
-        f_val = load_font(18, bold=False)
-        f_due = load_font(22, bold=True)
-        f_small = load_font(14, bold=True)
+        f_hdr = load_font(20, bold=True, family_idx=fam)
+        f_title = load_font(23, bold=True, family_idx=fam)
+        f_lbl = load_font(18, bold=True, family_idx=fam)
+        f_val = load_font(18, bold=False, mono=(fam % 2 == 1), family_idx=fam)
+        f_due = load_font(22, bold=True, family_idx=fam)
+        f_small = load_font(14, bold=True, family_idx=fam)
 
         draw.text((40, 26), "SURAT KETETAPAN PAJAK DAERAH PKB/BBN-KB DAN SWDKLLJ", fill=(15, 35, 22), font=f_title)
         draw.text((40, 62), f"PEMBAHARUAN STNK · SAMSAT {record['city_short']}", fill=(21, 94, 55), font=f_hdr)
@@ -315,14 +375,16 @@ def render_stnk_card(record: dict[str, Any], out_path: Path) -> str:
     draw.rounded_rectangle((12, 12, W - 12, H - 12), radius=16, fill=(239, 248, 246), outline=(88, 128, 122), width=3)
     draw.rectangle((16, 16, W - 16, 104), fill=(217, 236, 233))
     draw.line([(16, 104), (W - 16, 104)], fill=(88, 128, 122), width=2)
+    img = apply_background_texture(img, record["source_id"], is_plastic=False)
+    draw = ImageDraw.Draw(img)
 
-    f_polri = load_font(20, bold=True)
-    f_title = load_font(23, bold=True)
-    f_sub = load_font(13, bold=True)
-    f_lbl = load_font(17, bold=True)
-    f_val = load_font(18, bold=False)
-    f_due = load_font(22, bold=True)
-    f_small = load_font(13, bold=True)
+    f_polri = load_font(20, bold=True, family_idx=fam)
+    f_title = load_font(23, bold=True, family_idx=fam)
+    f_sub = load_font(13, bold=True, family_idx=fam)
+    f_lbl = load_font(17, bold=True, family_idx=fam)
+    f_val = load_font(18, bold=False, mono=(fam % 2 == 1), family_idx=fam)
+    f_due = load_font(22, bold=True, family_idx=fam)
+    f_small = load_font(13, bold=True, family_idx=fam)
 
     draw.text((40, 24), "KEPOLISIAN NEGARA REPUBLIK INDONESIA · INDONESIAN NATIONAL POLICE", fill=(15, 48, 44), font=f_polri)
     draw.text((40, 54), "SURAT TANDA NOMOR KENDARAAN BERMOTOR / VEHICLE REGISTRATION CERTIFICATE", fill=(15, 23, 42), font=f_title)
@@ -415,17 +477,20 @@ def render_pbb_card(record: dict[str, Any], out_path: Path) -> str:
     draw.rounded_rectangle((14, 14, W - 14, H - 14), radius=12, fill=(255, 252, 248), outline=border_col, width=3)
     draw.rectangle((18, 18, W - 18, 134), fill=(252, 236, 222))
     draw.line([(18, 134), (W - 18, 134)], fill=border_col, width=2)
+    img = apply_background_texture(img, record["source_id"], is_plastic=False)
+    draw = ImageDraw.Draw(img)
 
-    f_pemda = load_font(18, bold=True)
-    f_title = load_font(23, bold=True)
-    f_sub = load_font(18, bold=True)
-    f_lbl = load_font(18, bold=True)
-    f_val = load_font(18, bold=False)
-    f_tbl = load_font(16, bold=False)
-    f_tbl_b = load_font(16, bold=True)
-    f_amount = load_font(22, bold=True)
-    f_due = load_font(21, bold=True)
-    f_small = load_font(14, bold=True)
+    fam = int(record["source_id"].split("-")[1])
+    f_pemda = load_font(18, bold=True, family_idx=fam)
+    f_title = load_font(23, bold=True, family_idx=fam)
+    f_sub = load_font(18, bold=True, family_idx=fam)
+    f_lbl = load_font(18, bold=True, family_idx=fam)
+    f_val = load_font(18, bold=False, mono=(fam % 2 == 0), family_idx=fam)
+    f_tbl = load_font(16, bold=False, mono=(fam % 2 == 0), family_idx=fam)
+    f_tbl_b = load_font(16, bold=True, family_idx=fam)
+    f_amount = load_font(22, bold=True, family_idx=fam)
+    f_due = load_font(21, bold=True, family_idx=fam)
+    f_small = load_font(14, bold=True, family_idx=fam)
 
     draw.text((40, 24), f"PEMERINTAH {record['city_header']} - BAPENDA", fill=(30, 41, 59), font=f_pemda)
     draw.text((40, 54), "SURAT PEMBERITAHUAN PAJAK TERHUTANG", fill=(15, 23, 42), font=f_title)
@@ -435,7 +500,7 @@ def render_pbb_card(record: dict[str, Any], out_path: Path) -> str:
     draw.text((W - 40, 62), f"AKUN : 411311", fill=(51, 65, 85), font=f_pemda, anchor="rm")
 
     # Baris NOP 18 digit & NPWP langsung di atas bidang putih bersih
-    draw.text((40, 152), f"NOP : {record['nop']}", fill=(15, 23, 42), font=load_font(22, bold=True))
+    draw.text((40, 152), f"NOP : {record['nop']}", fill=(15, 23, 42), font=load_font(22, bold=True, mono=(fam % 2 == 0), family_idx=fam))
     draw.text((W - 40, 154), "NPWP : BELUM ADA", fill=(71, 85, 105), font=f_lbl, anchor="rm")
     draw.line([(36, 188), (W - 36, 188)], fill=(214, 178, 156), width=2)
 
@@ -489,7 +554,7 @@ def render_pbb_card(record: dict[str, Any], out_path: Path) -> str:
     issue_line = f"DITETAPKAN TANGGAL : {record['issue_display']}"
     draw.text((56, 644), due_line, fill=(185, 28, 28), font=f_due)
     draw.text((56, 688), issue_line, fill=(51, 65, 85), font=f_lbl)
-    draw.text((56, 730), "TEMPAT PEMBAYARAN : BANK PEMDA / QRIS / POS", fill=(71, 85, 105), font=f_small)
+    draw.text((56, 730), "TEMPAT PEMBAYARAN : BANK PEMDA / TUNAI / POS", fill=(71, 85, 105), font=f_small)
     draw.text((W - 56, 654), f"{record['city_short']}, {record['issue_display']}", fill=(51, 65, 85), font=f_lbl, anchor="rm")
     draw.text((W - 56, 700), "KEPALA BAPENDA", fill=(71, 85, 105), font=f_small, anchor="rm")
     draw.text((W - 56, 728), "(SPESIMEN RISET)", fill=(100, 116, 139), font=f_small, anchor="rm")
@@ -825,7 +890,7 @@ def main() -> None:
         json.dumps(
             {
                 "project": "PindaiMasa",
-                "note": "Dataset spesimen sintetis bebas PII meniru tata letak dokumen asli IMG.zip (SIM Korlantas, STNK 2-kolom/SKPD, SPPT PBB-P2) berpenanda SPESIMEN RISET dengan source-item split 50/10/40.",
+                "note": "Dataset spesimen sintetis bebas PII meniru tata letak dokumen asli IMG.zip (SIM Korlantas, STNK 2-kolom/SKPD, SPPT PBB-P2) berpenanda SPESIMEN RISET dengan source-item split 50/10/40 [v2-multifont].",
                 "total_source_documents": len(ground_truth_items),
                 "total_images_with_augmentations": len(manifest_rows),
                 "documents": ground_truth_items,

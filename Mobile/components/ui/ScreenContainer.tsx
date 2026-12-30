@@ -1,3 +1,4 @@
+import { useSegments } from "expo-router";
 import {
   RefreshControl,
   ScrollView,
@@ -6,6 +7,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Colors from "@/constants/Colors";
 import { CONTENT_MAX_WIDTH, PAGE_PADDING } from "@/constants/Layout";
 
@@ -22,9 +24,20 @@ export function ScreenContainer({
   refreshing?: boolean;
   onRefresh?: () => void;
 }) {
+  const insets = useSafeAreaInsets();
+  const segments = useSegments();
+  const inTabs = segments[0] === "(tabs)";
+
+  const safeEdgesStyle: ViewStyle = {
+    paddingTop: insets.top,
+    paddingLeft: insets.left,
+    paddingRight: insets.right,
+    ...(inTabs ? {} : { paddingBottom: insets.bottom }),
+  };
+
   const content = <View style={[styles.content, contentStyle]}>{children}</View>;
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, safeEdgesStyle]}>
       {scroll ? (
         <ScrollView
           contentContainerStyle={styles.scroll}

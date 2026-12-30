@@ -1,3 +1,4 @@
+import { File as ExpoFile } from "expo-file-system";
 import { Platform } from "react-native";
 import type {
   DocumentCategory,
@@ -206,10 +207,19 @@ async function requestJson<T>(
         408
       );
     }
-    throw new ApiError(
-      err instanceof Error ? err.message : "Tidak dapat menghubungi server backend.",
-      0
-    );
+    const rawMsg =
+      err instanceof Error ? err.message : "Tidak dapat menghubungi server backend.";
+    if (
+      /NoRouteToHost|ConnectException|Network request failed|Failed to fetch|ECONNREFUSED|unreachable/i.test(
+        rawMsg
+      )
+    ) {
+      throw new ApiError(
+        `Tidak dapat terhubung ke server (${baseUrl}). Pastikan Backend aktif (npm run dev), komputer & HP di Wi-Fi yang sama, atau gunakan Mode Demo Lokal.`,
+        0
+      );
+    }
+    throw new ApiError(rawMsg, 0);
   } finally {
     clearTimeout(timer);
   }
@@ -438,7 +448,10 @@ export async function scanOcrApi(
   }
 ): Promise<OcrScanPayload> {
   const formData = new FormData();
-  const safeName = params.fileName || `scan-${Date.now()}.jpg`;
+  const rawName = params.fileName || `scan-${Date.now()}.jpg`;
+  const safeName = /\.(jpe?g|png|webp)$/i.test(rawName)
+    ? rawName
+    : `${rawName}.jpg`;
   const safeMime = params.mimeType || "image/jpeg";
 
   if (Platform.OS === "web") {
@@ -450,10 +463,11 @@ export async function scanOcrApi(
       formData.append("image", blob, safeName);
     }
   } else {
+    const nativeBytes = await new ExpoFile(params.imageUri).bytes();
     formData.append("image", {
-      uri: params.imageUri,
       name: safeName,
       type: safeMime,
+      bytes: async () => nativeBytes,
     } as unknown as Blob);
   }
 
